@@ -46,8 +46,11 @@ class RegisterViewState extends State<RegisterView> {
         await userCredential.user?.sendEmailVerification();
 
         if (mounted) {
-          // Navigate will be handled by HomePage based on auth state
-          Navigator.pop(context);
+          // Navigate to verify email page
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            '/verify-email',
+            (route) => false,
+          );
         }
       } on FirebaseAuthException catch (e) {
         String errorMessage = 'An error occurred during registration';
@@ -367,21 +370,21 @@ class RegisterViewState extends State<RegisterView> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'Already have an account? ',
+                        'Already registered? ',
                         style: TextStyle(color: Colors.grey[600]),
                       ),
                       TextButton(
                         onPressed: () {
-                          Navigator.pop(context);
+                          Navigator.of(context).pushNamed('/login');
                         },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
-                        child: Text(
-                          'Sign in',
+                        child: const Text(
+                          'Login here',
                           style: TextStyle(
                             fontWeight: FontWeight.bold,
-                            color: Colors.green[600],
+                            color: Color(0xFF0175C2),
                           ),
                         ),
                       ),

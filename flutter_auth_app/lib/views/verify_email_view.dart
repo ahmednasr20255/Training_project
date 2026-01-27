@@ -28,7 +28,9 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
             const SnackBar(
-              content: Text('Verification email sent! Please check your inbox.'),
+              content: Text(
+                'Verification email sent! Please check your inbox.',
+              ),
               backgroundColor: Colors.green,
               behavior: SnackBarBehavior.floating,
             ),
@@ -59,11 +61,11 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     if (user != null) {
       await user.reload();
       final updatedUser = FirebaseAuth.instance.currentUser;
-      
+
       if (updatedUser != null && updatedUser.emailVerified) {
         if (mounted) {
-          // Navigation will be handled by HomePage
-          Navigator.pop(context);
+          // Navigate to dashboard (HomePage will handle this)
+          Navigator.of(context).pushNamedAndRemoveUntil('/', (route) => false);
         }
       } else {
         if (mounted) {
@@ -127,10 +129,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                   decoration: BoxDecoration(
                     shape: BoxShape.circle,
                     gradient: LinearGradient(
-                      colors: [
-                        Colors.orange.shade400,
-                        Colors.orange.shade600,
-                      ],
+                      colors: [Colors.orange.shade400, Colors.orange.shade600],
                       begin: Alignment.topLeft,
                       end: Alignment.bottomRight,
                     ),
@@ -149,7 +148,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                   ),
                 ),
                 const SizedBox(height: 40),
-                
+
                 // Title
                 Text(
                   'Verify Your Email',
@@ -162,15 +161,12 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                   ),
                 ),
                 const SizedBox(height: 16),
-                
+
                 // Message
                 Text(
                   'We sent a verification email to:',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 16,
-                    color: Colors.grey[600],
-                  ),
+                  style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                 ),
                 const SizedBox(height: 8),
                 Text(
@@ -186,13 +182,10 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                 Text(
                   'Please check your inbox and click the verification link to activate your account.',
                   textAlign: TextAlign.center,
-                  style: TextStyle(
-                    fontSize: 14,
-                    color: Colors.grey[600],
-                  ),
+                  style: TextStyle(fontSize: 14, color: Colors.grey[600]),
                 ),
                 const SizedBox(height: 40),
-                
+
                 // Resend Button
                 if (!_isEmailSent)
                   Container(
@@ -243,7 +236,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                             ),
                     ),
                   ),
-                
+
                 if (_isEmailSent) ...[
                   const SizedBox(height: 16),
                   Container(
@@ -269,9 +262,9 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                     ),
                   ),
                 ],
-                
+
                 const SizedBox(height: 24),
-                
+
                 // Check Verification Button
                 Container(
                   height: 56,
@@ -304,6 +297,28 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                         fontWeight: FontWeight.bold,
                         letterSpacing: 1.2,
                       ),
+                    ),
+                  ),
+                ),
+                const SizedBox(height: 24),
+
+                // Sign Out Button
+                TextButton(
+                  onPressed: () async {
+                    final navigator = Navigator.of(context);
+                    await FirebaseAuth.instance.signOut();
+                    // Navigate to login
+                    if (!mounted) return;
+                    navigator.pushNamedAndRemoveUntil(
+                      '/login',
+                      (route) => false,
+                    );
+                  },
+                  child: Text(
+                    'Sign out',
+                    style: TextStyle(
+                      fontWeight: FontWeight.bold,
+                      color: Colors.red[600],
                     ),
                   ),
                 ),

@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'login_page.dart';
+import 'views/login_view.dart';
 import 'views/verify_email_view.dart';
 import 'dashboard_page.dart';
 
@@ -14,8 +14,9 @@ class HomePage extends StatelessWidget {
       builder: (context, snapshot) {
         // Loading state
         if (snapshot.connectionState == ConnectionState.waiting) {
-          return const Scaffold(
-            body: Center(
+          return Scaffold(
+            backgroundColor: Colors.grey[50],
+            body: const Center(
               child: CircularProgressIndicator(),
             ),
           );
@@ -26,7 +27,7 @@ class HomePage extends StatelessWidget {
 
         // Case 1: User not logged in
         if (user == null) {
-          return const LoginPage();
+          return const LoginView();
         }
 
         // Case 2: User logged in but email not verified
