@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'login_page.dart';
 import 'views/verify_email_view.dart';
-import 'dashboard_page.dart';
+import 'views/notes_view.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
@@ -35,7 +35,7 @@ class HomePage extends StatelessWidget {
         }
 
         // Case 3: User logged in and email verified
-        return const DashboardPage();
+        return const NotesView();
       },
     );
   }
