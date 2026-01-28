@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_core/firebase_core.dart';
 import 'firebase_options.dart';
 import 'home_page.dart';
-import 'views/login_view.dart';
+import 'login_page.dart';
 import 'views/register_view.dart';
 import 'views/verify_email_view.dart';
 import 'views/notes_view.dart';
@@ -26,7 +26,7 @@ class MyApp extends StatelessWidget {
       ),
       home: const HomePage(),
       routes: {
-        '/login': (context) => const LoginView(),
+        '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterView(),
         // Used by LoginView after successful login / email verification
         '/dashboard': (context) => const NotesView(),
