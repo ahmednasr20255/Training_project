@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'dart:developer' as devtools;
+import '../../constants/routes.dart';
 
 class NotesView extends StatefulWidget {
   const NotesView({super.key});
@@ -17,7 +18,7 @@ class _NotesViewState extends State<NotesView> {
       try {
         await FirebaseAuth.instance.signOut();
         if (mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil('/login', (_) => false);
+          Navigator.of(context).pushNamedAndRemoveUntil(loginRoute, (_) => false);
         }
       } catch (e) {
         devtools.log('Error during logout: $e');

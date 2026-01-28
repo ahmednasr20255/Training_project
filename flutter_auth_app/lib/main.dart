@@ -6,6 +6,7 @@ import 'login_page.dart';
 import 'views/register_view.dart';
 import 'views/verify_email_view.dart';
 import 'views/notes_view.dart';
+import 'constants/routes.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -26,11 +27,11 @@ class MyApp extends StatelessWidget {
       ),
       home: const HomePage(),
       routes: {
-        '/login': (context) => const LoginPage(),
-        '/register': (context) => const RegisterView(),
-        '/notes/': (context) => const NotesView(),
-        '/dashboard': (context) => const NotesView(),
-        '/verify-email': (context) => const VerifyEmailView(),
+        loginRoute: (context) => const LoginPage(),
+        registerRoute: (context) => const RegisterView(),
+        notesRoute: (context) => const NotesView(),
+        dashboardRoute: (context) => const NotesView(),
+        verifyEmailRoute: (context) => const VerifyEmailView(),
       },
     );
   }

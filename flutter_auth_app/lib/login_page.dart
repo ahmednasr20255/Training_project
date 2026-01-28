@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:developer' as devtools;
-import 'views/register_view.dart';
+import 'constants/routes.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -31,10 +31,11 @@ class _LoginPageState extends State<LoginPage> {
       });
 
       try {
-        final userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(
-          email: _emailController.text.trim(),
-          password: _passwordController.text,
-        );
+        final userCredential = await FirebaseAuth.instance
+            .signInWithEmailAndPassword(
+              email: _emailController.text.trim(),
+              password: _passwordController.text,
+            );
 
         // Reload user to get latest emailVerified status
         await FirebaseAuth.instance.currentUser?.reload();
@@ -46,29 +47,28 @@ class _LoginPageState extends State<LoginPage> {
         if (mounted) {
           if (user != null && user.emailVerified) {
             // Email verified, go to notes
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              '/notes/',
-              (route) => false,
-            );
+            Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil(notesRoute, (route) => false);
           } else {
             // Email not verified, go to verify email page
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              '/verify-email',
-              (route) => false,
-            );
+            Navigator.of(
+              context,
+            ).pushNamedAndRemoveUntil(verifyEmailRoute, (route) => false);
           }
         }
       } on FirebaseAuthException catch (e) {
         String errorMessage = 'An error occurred during login';
-        
+
         // Debug: Print error code and message for troubleshooting
         debugPrint('Firebase Auth Error Code: ${e.code}');
         debugPrint('Firebase Auth Error Message: ${e.message}');
-        
+
         // Handle different error codes
         if (e.code == 'user-not-found') {
           errorMessage = 'User not found. Please register first';
-        } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
+        } else if (e.code == 'wrong-password' ||
+            e.code == 'invalid-credential') {
           // invalid-credential is used on Android when password is wrong
           errorMessage = 'Incorrect password';
         } else if (e.code == 'invalid-email') {
@@ -83,7 +83,8 @@ class _LoginPageState extends State<LoginPage> {
           errorMessage = 'Network error. Please check your internet connection';
         } else {
           // For unknown errors, show user-friendly message
-          errorMessage = 'Login failed. Please check your credentials and try again';
+          errorMessage =
+              'Login failed. Please check your credentials and try again';
         }
 
         if (mounted) {
@@ -165,10 +166,7 @@ class _LoginPageState extends State<LoginPage> {
                     decoration: BoxDecoration(
                       shape: BoxShape.circle,
                       gradient: LinearGradient(
-                        colors: [
-                          Colors.blue.shade400,
-                          Colors.blue.shade600,
-                        ],
+                        colors: [Colors.blue.shade400, Colors.blue.shade600],
                         begin: Alignment.topLeft,
                         end: Alignment.bottomRight,
                       ),
@@ -187,7 +185,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 40),
-                  
+
                   // Welcome Text
                   Text(
                     'Arab Dt',
@@ -203,13 +201,10 @@ class _LoginPageState extends State<LoginPage> {
                   Text(
                     'Sign in to continue',
                     textAlign: TextAlign.center,
-                    style: TextStyle(
-                      fontSize: 16,
-                      color: Colors.grey[600],
-                    ),
+                    style: TextStyle(fontSize: 16, color: Colors.grey[600]),
                   ),
                   const SizedBox(height: 40),
-                  
+
                   // Email Field
                   Container(
                     decoration: BoxDecoration(
@@ -229,14 +224,20 @@ class _LoginPageState extends State<LoginPage> {
                       decoration: InputDecoration(
                         labelText: 'Email',
                         hintText: 'Enter your email',
-                        prefixIcon: Icon(Icons.email_outlined, color: Colors.blue[600]),
+                        prefixIcon: Icon(
+                          Icons.email_outlined,
+                          color: Colors.blue[600],
+                        ),
                         border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(12),
                           borderSide: BorderSide.none,
                         ),
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
@@ -250,7 +251,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 20),
-                  
+
                   // Password Field
                   Container(
                     decoration: BoxDecoration(
@@ -270,10 +271,15 @@ class _LoginPageState extends State<LoginPage> {
                       decoration: InputDecoration(
                         labelText: 'Password',
                         hintText: 'Enter your password',
-                        prefixIcon: Icon(Icons.lock_outlined, color: Colors.blue[600]),
+                        prefixIcon: Icon(
+                          Icons.lock_outlined,
+                          color: Colors.blue[600],
+                        ),
                         suffixIcon: IconButton(
                           icon: Icon(
-                            _obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined,
+                            _obscurePassword
+                                ? Icons.visibility_outlined
+                                : Icons.visibility_off_outlined,
                             color: Colors.grey[600],
                           ),
                           onPressed: () {
@@ -288,7 +294,10 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         filled: true,
                         fillColor: Colors.white,
-                        contentPadding: const EdgeInsets.symmetric(horizontal: 20, vertical: 16),
+                        contentPadding: const EdgeInsets.symmetric(
+                          horizontal: 20,
+                          vertical: 16,
+                        ),
                       ),
                       validator: (value) {
                         if (value == null || value.isEmpty) {
@@ -302,7 +311,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 32),
-                  
+
                   // Login Button
                   Container(
                     height: 56,
@@ -350,7 +359,7 @@ class _LoginPageState extends State<LoginPage> {
                     ),
                   ),
                   const SizedBox(height: 24),
-                  
+
                   // Register Link
                   Row(
                     mainAxisAlignment: MainAxisAlignment.center,
@@ -361,10 +370,7 @@ class _LoginPageState extends State<LoginPage> {
                       ),
                       TextButton(
                         onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const RegisterView()),
-                          );
+                          Navigator.of(context).pushNamed(registerRoute);
                         },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),

@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:developer' as devtools;
+import '../../constants/routes.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -49,8 +50,11 @@ class RegisterViewState extends State<RegisterView> {
         devtools.log('Registration successful: ${userCredential.toString()}');
 
         if (mounted) {
-          // Navigate will be handled by HomePage based on auth state
-          Navigator.pop(context);
+          // Navigate to verify email page after registration
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            verifyEmailRoute,
+            (route) => false,
+          );
         }
       } on FirebaseAuthException catch (e) {
         String errorMessage = 'An error occurred during registration';
@@ -375,7 +379,10 @@ class RegisterViewState extends State<RegisterView> {
                       ),
                       TextButton(
                         onPressed: () {
-                          Navigator.pop(context);
+                          Navigator.of(context).pushNamedAndRemoveUntil(
+                            loginRoute,
+                            (route) => false,
+                          );
                         },
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
