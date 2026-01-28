@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:developer' as devtools;
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -44,6 +45,8 @@ class RegisterViewState extends State<RegisterView> {
 
         // Send email verification
         await userCredential.user?.sendEmailVerification();
+
+        devtools.log('Registration successful: ${userCredential.toString()}');
 
         if (mounted) {
           // Navigate will be handled by HomePage based on auth state

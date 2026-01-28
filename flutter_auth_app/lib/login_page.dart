@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'dart:developer' as devtools;
 import 'views/register_view.dart';
 
 class LoginPage extends StatefulWidget {
@@ -30,14 +31,32 @@ class _LoginPageState extends State<LoginPage> {
       });
 
       try {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(
+        final userCredential = await FirebaseAuth.instance.signInWithEmailAndPassword(
           email: _emailController.text.trim(),
           password: _passwordController.text,
         );
 
+        // Reload user to get latest emailVerified status
+        await FirebaseAuth.instance.currentUser?.reload();
+        final user = FirebaseAuth.instance.currentUser;
+
+        devtools.log('Login successful: ${userCredential.user?.email}');
+
+        // Navigate based on email verification status
         if (mounted) {
-          // Navigation will be handled by HomePage based on auth state
-          Navigator.pop(context);
+          if (user != null && user.emailVerified) {
+            // Email verified, go to notes
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              '/notes/',
+              (route) => false,
+            );
+          } else {
+            // Email not verified, go to verify email page
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              '/verify-email',
+              (route) => false,
+            );
+          }
         }
       } on FirebaseAuthException catch (e) {
         String errorMessage = 'An error occurred during login';

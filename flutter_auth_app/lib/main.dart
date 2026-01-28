@@ -28,7 +28,7 @@ class MyApp extends StatelessWidget {
       routes: {
         '/login': (context) => const LoginPage(),
         '/register': (context) => const RegisterView(),
-        // Used by LoginView after successful login / email verification
+        '/notes/': (context) => const NotesView(),
         '/dashboard': (context) => const NotesView(),
         '/verify-email': (context) => const VerifyEmailView(),
       },

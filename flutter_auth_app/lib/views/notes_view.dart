@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter/services.dart';
 import 'dart:developer' as devtools;
 
 class NotesView extends StatefulWidget {
@@ -32,20 +33,36 @@ class _NotesViewState extends State<NotesView> {
     }
   }
 
+  void _handleBack() {
+    SystemNavigator.pop();
+  }
+
   @override
   Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Notes'),
-        actions: [
-          IconButton(
-            onPressed: _handleLogout,
-            icon: const Icon(Icons.logout),
+    return PopScope(
+      canPop: false,
+      onPopInvokedWithResult: (didPop, result) {
+        if (!didPop) {
+          _handleBack();
+        }
+      },
+      child: Scaffold(
+        appBar: AppBar(
+          title: const Text('Notes'),
+          leading: IconButton(
+            onPressed: _handleBack,
+            icon: const Icon(Icons.arrow_back),
           ),
-        ],
-      ),
-      body: const Center(
-        child: Text('Welcome to Notes'),
+          actions: [
+            IconButton(
+              onPressed: _handleLogout,
+              icon: const Icon(Icons.logout),
+            ),
+          ],
+        ),
+        body: const Center(
+          child: Text('Welcome to Notes'),
+        ),
       ),
     );
   }
