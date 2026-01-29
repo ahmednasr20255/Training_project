@@ -86,6 +86,27 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     SystemNavigator.pop();
   }
 
+  Future<void> _handleRestart() async {
+    // Cancel timer
+    _verificationTimer?.cancel();
+    
+    // Clear any SnackBars
+    if (mounted) {
+      ScaffoldMessenger.of(context).clearSnackBars();
+    }
+    
+    // Sign out from Firebase
+    await FirebaseAuth.instance.signOut();
+    
+    // Navigate to register page and clear navigation stack
+    if (mounted) {
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        registerRoute,
+        (route) => false,
+      );
+    }
+  }
+
   Future<void> _sendVerificationEmail() async {
     final user = FirebaseAuth.instance.currentUser;
     if (user != null && !user.emailVerified) {
@@ -439,6 +460,21 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                           fontWeight: FontWeight.bold,
                           letterSpacing: 1.2,
                         ),
+                      ),
+                    ),
+                  ),
+
+                  const SizedBox(height: 16),
+
+                  // Restart Button
+                  TextButton(
+                    onPressed: _handleRestart,
+                    child: const Text(
+                      'Restart',
+                      style: TextStyle(
+                        fontSize: 16,
+                        fontWeight: FontWeight.w600,
+                        letterSpacing: 0.5,
                       ),
                     ),
                   ),
