@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:developer' as devtools;
 import 'constants/routes.dart';
+import 'utilities/show_error_dialog.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -58,19 +59,19 @@ class _LoginPageState extends State<LoginPage> {
           }
         }
       } on FirebaseAuthException catch (e) {
-        String errorMessage = 'An error occurred during login';
+        // Log error for debugging
+        devtools.log('Firebase Auth Error Code: ${e.code}');
+        devtools.log('Firebase Auth Error Message: ${e.message}');
 
-        // Debug: Print error code and message for troubleshooting
-        debugPrint('Firebase Auth Error Code: ${e.code}');
-        debugPrint('Firebase Auth Error Message: ${e.message}');
+        String errorMessage;
 
-        // Handle different error codes
+        // Handle different error codes with user-friendly messages
         if (e.code == 'user-not-found') {
           errorMessage = 'User not found. Please register first';
         } else if (e.code == 'wrong-password' ||
             e.code == 'invalid-credential') {
           // invalid-credential is used on Android when password is wrong
-          errorMessage = 'Incorrect password';
+          errorMessage = 'Wrong password';
         } else if (e.code == 'invalid-email') {
           errorMessage = 'Invalid email address';
         } else if (e.code == 'user-disabled') {
@@ -82,31 +83,19 @@ class _LoginPageState extends State<LoginPage> {
         } else if (e.code == 'network-request-failed') {
           errorMessage = 'Network error. Please check your internet connection';
         } else {
-          // For unknown errors, show user-friendly message
-          errorMessage =
-              'Login failed. Please check your credentials and try again';
+          // For unknown errors, show the error code
+          errorMessage = e.code;
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
-            ),
-          );
+          await showErrorDialog(context, errorMessage);
         }
       } catch (e) {
+        // Log general errors for debugging
+        devtools.log('General error: $e');
+        
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('An error occurred: $e'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
-            ),
-          );
+          await showErrorDialog(context, e.toString());
         }
       } finally {
         if (mounted) {

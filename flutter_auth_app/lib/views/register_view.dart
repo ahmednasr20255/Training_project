@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:developer' as devtools;
 import '../../constants/routes.dart';
+import '../../utilities/show_error_dialog.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -57,33 +58,33 @@ class RegisterViewState extends State<RegisterView> {
           );
         }
       } on FirebaseAuthException catch (e) {
-        String errorMessage = 'An error occurred during registration';
+        // Log error for debugging
+        devtools.log('Firebase Auth Error Code: ${e.code}');
+        devtools.log('Firebase Auth Error Message: ${e.message}');
+
+        String errorMessage;
+
+        // Handle different error codes with user-friendly messages
         if (e.code == 'weak-password') {
           errorMessage = 'Password is too weak';
         } else if (e.code == 'email-already-in-use') {
           errorMessage = 'Email is already in use';
         } else if (e.code == 'invalid-email') {
           errorMessage = 'Invalid email address';
+        } else {
+          // For unknown errors, show the error code
+          errorMessage = e.code;
         }
 
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          await showErrorDialog(context, errorMessage);
         }
       } catch (e) {
+        // Log general errors for debugging
+        devtools.log('General error: $e');
+        
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('An error occurred: $e'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          await showErrorDialog(context, e.toString());
         }
       } finally {
         if (mounted) {
