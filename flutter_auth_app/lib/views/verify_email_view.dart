@@ -170,12 +170,35 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       if (updatedUser != null && updatedUser.emailVerified) {
         if (mounted) {
           _verificationTimer?.cancel();
-          // Clear any existing SnackBars before navigation
+          // Clear any existing SnackBars before showing dialog
           ScaffoldMessenger.of(context).clearSnackBars();
-          // Navigate to notes view after verification
-          Navigator.of(
-            context,
-          ).pushNamedAndRemoveUntil(notesRoute, (route) => false);
+          
+          // Show success dialog
+          await showDialog<void>(
+            context: context,
+            builder: (context) {
+              return AlertDialog(
+                title: const Text('Success'),
+                content: const Text('Email verified successfully'),
+                actions: [
+                  TextButton(
+                    onPressed: () {
+                      Navigator.of(context).pop();
+                    },
+                    child: const Text('OK'),
+                  ),
+                ],
+              );
+            },
+          );
+          
+          // Navigate to login page after dialog is dismissed
+          if (mounted) {
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              loginRoute,
+              (route) => false,
+            );
+          }
         }
       } else {
         // Only show message if time hasn't expired and timer is still active
