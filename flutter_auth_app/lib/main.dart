@@ -7,10 +7,15 @@ import 'views/register_view.dart';
 import 'views/verify_email_view.dart';
 import 'views/notes_view.dart';
 import 'constants/routes.dart';
+import 'services/auth/auth_service.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
   await Firebase.initializeApp(options: DefaultFirebaseOptions.currentPlatform);
+  
+  // Initialize AuthService
+  await AuthService().initialize();
+  
   runApp(const MyApp());
 }
 

@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:developer' as devtools;
 import '../../constants/routes.dart';
 import '../../utilities/show_error_dialog.dart';
+import '../../services/auth/auth_service.dart';
+import '../../services/auth/auth_exceptions.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -18,6 +19,7 @@ class RegisterViewState extends State<RegisterView> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  final _authService = AuthService();
 
   @override
   void dispose() {
@@ -34,21 +36,13 @@ class RegisterViewState extends State<RegisterView> {
       });
 
       try {
-        UserCredential userCredential =
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
+        await _authService.register(
           email: _emailController.text.trim(),
           password: _passwordController.text,
+          displayName: _nameController.text.trim(),
         );
 
-        // Update user name
-        await userCredential.user?.updateDisplayName(_nameController.text.trim());
-        // Reload user data to get updated name
-        await userCredential.user?.reload();
-
-        // Send email verification
-        await userCredential.user?.sendEmailVerification();
-
-        devtools.log('Registration successful: ${userCredential.toString()}');
+        devtools.log('Registration successful');
 
         if (mounted) {
           // Navigate to verify email page after registration
@@ -57,32 +51,25 @@ class RegisterViewState extends State<RegisterView> {
             (route) => false,
           );
         }
-      } on FirebaseAuthException catch (e) {
-        // Log error for debugging
-        devtools.log('Firebase Auth Error Code: ${e.code}');
-        devtools.log('Firebase Auth Error Message: ${e.message}');
-
-        String errorMessage;
-
-        // Handle different error codes with user-friendly messages
-        if (e.code == 'weak-password') {
-          errorMessage = 'Password is too weak';
-        } else if (e.code == 'email-already-in-use') {
-          errorMessage = 'Email is already in use';
-        } else if (e.code == 'invalid-email') {
-          errorMessage = 'Invalid email address';
-        } else {
-          // For unknown errors, show the error code
-          errorMessage = e.code;
-        }
-
+      } on WeakPasswordAuthException catch (e) {
         if (mounted) {
-          await showErrorDialog(context, errorMessage);
+          await showErrorDialog(context, e.message);
+        }
+      } on EmailAlreadyInUseAuthException catch (e) {
+        if (mounted) {
+          await showErrorDialog(context, e.message);
+        }
+      } on InvalidEmailAuthException catch (e) {
+        if (mounted) {
+          await showErrorDialog(context, e.message);
+        }
+      } on GenericAuthException catch (e) {
+        if (mounted) {
+          await showErrorDialog(context, e.message);
         }
       } catch (e) {
         // Log general errors for debugging
-        devtools.log('General error: $e');
-        
+        devtools.log('Unexpected error: $e');
         if (mounted) {
           await showErrorDialog(context, e.toString());
         }

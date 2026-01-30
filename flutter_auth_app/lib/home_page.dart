@@ -1,23 +1,23 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'login_page.dart';
 import 'views/verify_email_view.dart';
 import 'views/notes_view.dart';
+import 'services/auth/auth_service.dart';
 
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
   @override
   Widget build(BuildContext context) {
-    return StreamBuilder<User?>(
-      stream: FirebaseAuth.instance.authStateChanges(),
+    final authService = AuthService();
+
+    return StreamBuilder(
+      stream: authService.authStateChanges,
       builder: (context, snapshot) {
         // Loading state
         if (snapshot.connectionState == ConnectionState.waiting) {
           return const Scaffold(
-            body: Center(
-              child: CircularProgressIndicator(),
-            ),
+            body: Center(child: CircularProgressIndicator()),
           );
         }
 
@@ -30,7 +30,7 @@ class HomePage extends StatelessWidget {
         }
 
         // Case 2: User logged in but email not verified
-        if (!user.emailVerified) {
+        if (!user.isEmailVerified) {
           return const VerifyEmailView();
         }
 

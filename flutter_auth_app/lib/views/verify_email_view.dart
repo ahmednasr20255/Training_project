@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'package:flutter/services.dart';
 import 'dart:async';
 import '../../constants/routes.dart';
+import '../../services/auth/auth_service.dart';
+import '../../utilities/show_error_dialog.dart';
 
 class VerifyEmailView extends StatefulWidget {
   const VerifyEmailView({super.key});
@@ -16,6 +17,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
   bool _isEmailSent = false;
   Timer? _verificationTimer;
   int _remainingSeconds = 20;
+  final _authService = AuthService();
 
   @override
   void initState() {
@@ -68,17 +70,15 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       ScaffoldMessenger.of(context).clearSnackBars();
     }
 
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      await user.reload();
-      final updatedUser = FirebaseAuth.instance.currentUser;
+    await _authService.reloadUser();
+    final user = _authService.currentUser;
 
-      if (mounted && updatedUser != null && !updatedUser.emailVerified) {
-        // Email not verified within 20 seconds, go back to register
-        Navigator.of(
-          context,
-        ).pushNamedAndRemoveUntil(registerRoute, (route) => false);
-      }
+    if (mounted && user != null && !user.isEmailVerified) {
+      // Email not verified within 20 seconds, go back to register
+      Navigator.of(context).pushNamedAndRemoveUntil(
+        registerRoute,
+        (route) => false,
+      );
     }
   }
 
@@ -95,8 +95,8 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       ScaffoldMessenger.of(context).clearSnackBars();
     }
     
-    // Sign out from Firebase
-    await FirebaseAuth.instance.signOut();
+    // Sign out using AuthService
+    await _authService.logout();
     
     // Navigate to register page and clear navigation stack
     if (mounted) {
@@ -108,14 +108,14 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
   }
 
   Future<void> _sendVerificationEmail() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null && !user.emailVerified) {
+    final user = _authService.currentUser;
+    if (user != null && !user.isEmailVerified) {
       setState(() {
         _isLoading = true;
       });
 
       try {
-        await user.sendEmailVerification();
+        await _authService.sendEmailVerification();
         setState(() {
           _isEmailSent = true;
         });
@@ -133,13 +133,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
         }
       } catch (e) {
         if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error sending email: $e'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
+          await showErrorDialog(context, 'Error sending email: $e');
         }
       } finally {
         if (mounted) {
@@ -162,68 +156,65 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
       return;
     }
 
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      await user.reload();
-      final updatedUser = FirebaseAuth.instance.currentUser;
+    await _authService.reloadUser();
+    final user = _authService.currentUser;
 
-      if (updatedUser != null && updatedUser.emailVerified) {
-        if (mounted) {
-          _verificationTimer?.cancel();
-          // Clear any existing SnackBars before showing dialog
-          ScaffoldMessenger.of(context).clearSnackBars();
-          
-          // Show success dialog
-          await showDialog<void>(
-            context: context,
-            builder: (context) {
-              return AlertDialog(
-                title: const Text('Success'),
-                content: const Text('Email verified successfully'),
-                actions: [
-                  TextButton(
-                    onPressed: () {
-                      Navigator.of(context).pop();
-                    },
-                    child: const Text('OK'),
-                  ),
-                ],
-              );
-            },
-          );
-          
-          // Navigate to login page after dialog is dismissed
-          if (mounted) {
-            Navigator.of(context).pushNamedAndRemoveUntil(
-              loginRoute,
-              (route) => false,
+    if (user != null && user.isEmailVerified) {
+      if (mounted) {
+        _verificationTimer?.cancel();
+        // Clear any existing SnackBars before showing dialog
+        ScaffoldMessenger.of(context).clearSnackBars();
+        
+        // Show success dialog
+        await showDialog<void>(
+          context: context,
+          builder: (context) {
+            return AlertDialog(
+              title: const Text('Success'),
+              content: const Text('Email verified successfully'),
+              actions: [
+                TextButton(
+                  onPressed: () {
+                    Navigator.of(context).pop();
+                  },
+                  child: const Text('OK'),
+                ),
+              ],
             );
-          }
-        }
-      } else {
-        // Only show message if time hasn't expired and timer is still active
-        if (mounted &&
-            _remainingSeconds > 0 &&
-            _verificationTimer != null &&
-            _verificationTimer!.isActive) {
-          // Hide any previous SnackBars first
-          ScaffoldMessenger.of(context).hideCurrentSnackBar();
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Email not verified yet. Please check your inbox.'),
-              backgroundColor: Colors.orange,
-              behavior: SnackBarBehavior.floating,
-              duration: Duration(seconds: 2),
-            ),
+          },
+        );
+        
+        // Navigate to login page after dialog is dismissed
+        if (mounted) {
+          Navigator.of(context).pushNamedAndRemoveUntil(
+            loginRoute,
+            (route) => false,
           );
         }
+      }
+    } else {
+      // Only show message if time hasn't expired and timer is still active
+      if (mounted &&
+          _remainingSeconds > 0 &&
+          _verificationTimer != null &&
+          _verificationTimer!.isActive) {
+        // Hide any previous SnackBars first
+        ScaffoldMessenger.of(context).hideCurrentSnackBar();
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Email not verified yet. Please check your inbox.'),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+            duration: Duration(seconds: 2),
+          ),
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final user = _authService.currentUser;
     final email = user?.email ?? 'your email';
 
     return PopScope(

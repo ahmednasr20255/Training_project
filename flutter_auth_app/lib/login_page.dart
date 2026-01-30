@@ -1,8 +1,9 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import 'dart:developer' as devtools;
 import 'constants/routes.dart';
 import 'utilities/show_error_dialog.dart';
+import 'services/auth/auth_service.dart';
+import 'services/auth/auth_exceptions.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,6 +18,7 @@ class _LoginPageState extends State<LoginPage> {
   final _passwordController = TextEditingController();
   bool _isLoading = false;
   bool _obscurePassword = true;
+  final _authService = AuthService();
 
   @override
   void dispose() {
@@ -32,68 +34,48 @@ class _LoginPageState extends State<LoginPage> {
       });
 
       try {
-        final userCredential = await FirebaseAuth.instance
-            .signInWithEmailAndPassword(
-              email: _emailController.text.trim(),
-              password: _passwordController.text,
-            );
+        final user = await _authService.login(
+          email: _emailController.text.trim(),
+          password: _passwordController.text,
+        );
 
-        // Reload user to get latest emailVerified status
-        await FirebaseAuth.instance.currentUser?.reload();
-        final user = FirebaseAuth.instance.currentUser;
-
-        devtools.log('Login successful: ${userCredential.user?.email}');
+        devtools.log('Login successful: ${user.email}');
 
         // Navigate based on email verification status
         if (mounted) {
-          if (user != null && user.emailVerified) {
+          if (user.isEmailVerified) {
             // Email verified, go to notes
-            Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil(notesRoute, (route) => false);
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              notesRoute,
+              (route) => false,
+            );
           } else {
             // Email not verified, go to verify email page
-            Navigator.of(
-              context,
-            ).pushNamedAndRemoveUntil(verifyEmailRoute, (route) => false);
+            Navigator.of(context).pushNamedAndRemoveUntil(
+              verifyEmailRoute,
+              (route) => false,
+            );
           }
         }
-      } on FirebaseAuthException catch (e) {
-        // Log error for debugging
-        devtools.log('Firebase Auth Error Code: ${e.code}');
-        devtools.log('Firebase Auth Error Message: ${e.message}');
-
-        String errorMessage;
-
-        // Handle different error codes with user-friendly messages
-        if (e.code == 'user-not-found') {
-          errorMessage = 'User not found. Please register first';
-        } else if (e.code == 'wrong-password' ||
-            e.code == 'invalid-credential') {
-          // invalid-credential is used on Android when password is wrong
-          errorMessage = 'Wrong password';
-        } else if (e.code == 'invalid-email') {
-          errorMessage = 'Invalid email address';
-        } else if (e.code == 'user-disabled') {
-          errorMessage = 'This account has been disabled';
-        } else if (e.code == 'too-many-requests') {
-          errorMessage = 'Too many attempts. Please try again later';
-        } else if (e.code == 'operation-not-allowed') {
-          errorMessage = 'Email/Password is not enabled in Firebase Console';
-        } else if (e.code == 'network-request-failed') {
-          errorMessage = 'Network error. Please check your internet connection';
-        } else {
-          // For unknown errors, show the error code
-          errorMessage = e.code;
-        }
-
+      } on UserNotFoundAuthException catch (e) {
         if (mounted) {
-          await showErrorDialog(context, errorMessage);
+          await showErrorDialog(context, e.message);
+        }
+      } on WrongPasswordAuthException catch (e) {
+        if (mounted) {
+          await showErrorDialog(context, e.message);
+        }
+      } on InvalidEmailAuthException catch (e) {
+        if (mounted) {
+          await showErrorDialog(context, e.message);
+        }
+      } on GenericAuthException catch (e) {
+        if (mounted) {
+          await showErrorDialog(context, e.message);
         }
       } catch (e) {
         // Log general errors for debugging
-        devtools.log('General error: $e');
-        
+        devtools.log('Unexpected error: $e');
         if (mounted) {
           await showErrorDialog(context, e.toString());
         }
