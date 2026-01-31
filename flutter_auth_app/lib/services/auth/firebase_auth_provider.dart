@@ -11,11 +11,17 @@ import 'dart:developer' as devtools;
 /// This class handles all Firebase Authentication operations and converts
 /// Firebase-specific exceptions to our custom [AuthException] types.
 class FirebaseAuthProvider implements BaseAuthProvider {
-  final FirebaseAuth _firebaseAuth;
+  FirebaseAuth? _firebaseAuth;
+  final FirebaseAuth? _providedFirebaseAuth;
   bool _isInitialized = false;
 
   FirebaseAuthProvider({FirebaseAuth? firebaseAuth})
-      : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
+      : _providedFirebaseAuth = firebaseAuth;
+
+  FirebaseAuth get _firebaseAuthInstance {
+    _firebaseAuth ??= _providedFirebaseAuth ?? FirebaseAuth.instance;
+    return _firebaseAuth!;
+  }
 
   @override
   Future<void> initialize() async {
@@ -34,6 +40,10 @@ class FirebaseAuthProvider implements BaseAuthProvider {
       } else {
         devtools.log('Firebase already initialized');
       }
+      
+      // Now it's safe to get FirebaseAuth.instance
+      _firebaseAuth = _providedFirebaseAuth ?? FirebaseAuth.instance;
+      
       _isInitialized = true;
       devtools.log('FirebaseAuthProvider initialized');
     } catch (e) {
@@ -44,13 +54,13 @@ class FirebaseAuthProvider implements BaseAuthProvider {
 
   @override
   AuthUser? get currentUser {
-    final user = _firebaseAuth.currentUser;
+    final user = _firebaseAuthInstance.currentUser;
     return user != null ? AuthUser.fromFirebase(user) : null;
   }
 
   @override
   Stream<AuthUser?> get authStateChanges {
-    return _firebaseAuth.authStateChanges().map((user) {
+    return _firebaseAuthInstance.authStateChanges().map((user) {
       return user != null ? AuthUser.fromFirebase(user) : null;
     });
   }
@@ -61,14 +71,14 @@ class FirebaseAuthProvider implements BaseAuthProvider {
     required String password,
   }) async {
     try {
-      final userCredential = await _firebaseAuth.signInWithEmailAndPassword(
+      final userCredential = await _firebaseAuthInstance.signInWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
 
       // Reload user to get latest emailVerified status
       await userCredential.user?.reload();
-      final user = _firebaseAuth.currentUser;
+      final user = _firebaseAuthInstance.currentUser;
 
       if (user == null) {
         throw const GenericAuthException('Login failed: No user returned');
@@ -92,7 +102,7 @@ class FirebaseAuthProvider implements BaseAuthProvider {
     String? displayName,
   }) async {
     try {
-      final userCredential = await _firebaseAuth.createUserWithEmailAndPassword(
+      final userCredential = await _firebaseAuthInstance.createUserWithEmailAndPassword(
         email: email.trim(),
         password: password,
       );
@@ -108,7 +118,7 @@ class FirebaseAuthProvider implements BaseAuthProvider {
       // Send email verification
       await userCredential.user?.sendEmailVerification();
 
-      final user = _firebaseAuth.currentUser;
+      final user = _firebaseAuthInstance.currentUser;
       if (user == null) {
         throw const GenericAuthException('Registration failed: No user returned');
       }
@@ -127,7 +137,7 @@ class FirebaseAuthProvider implements BaseAuthProvider {
   @override
   Future<void> logout() async {
     try {
-      await _firebaseAuth.signOut();
+      await _firebaseAuthInstance.signOut();
       devtools.log('Logout successful');
     } catch (e) {
       devtools.log('Error during logout: $e');
@@ -138,7 +148,7 @@ class FirebaseAuthProvider implements BaseAuthProvider {
   @override
   Future<void> sendEmailVerification() async {
     try {
-      final user = _firebaseAuth.currentUser;
+      final user = _firebaseAuthInstance.currentUser;
       if (user == null) {
         throw const GenericAuthException('No user logged in');
       }
@@ -162,7 +172,7 @@ class FirebaseAuthProvider implements BaseAuthProvider {
   @override
   Future<void> reloadUser() async {
     try {
-      final user = _firebaseAuth.currentUser;
+      final user = _firebaseAuthInstance.currentUser;
       if (user != null) {
         await user.reload();
       }
