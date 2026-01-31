@@ -16,9 +16,20 @@ class AuthService {
   AuthService._internal(this._provider);
 
   /// Factory constructor that returns a singleton AuthService with FirebaseAuthProvider
-  factory AuthService() {
-    _instance ??= AuthService._internal(FirebaseAuthProvider());
+  factory AuthService({BaseAuthProvider? provider}) {
+    _instance ??= AuthService._internal(provider ?? FirebaseAuthProvider());
     return _instance!;
+  }
+
+  /// Create a new instance with a custom provider (useful for testing)
+  /// This bypasses the singleton pattern
+  factory AuthService.withProvider(BaseAuthProvider provider) {
+    return AuthService._internal(provider);
+  }
+
+  /// Reset the singleton instance (useful for testing)
+  static void reset() {
+    _instance = null;
   }
 
   /// Initialize the auth service

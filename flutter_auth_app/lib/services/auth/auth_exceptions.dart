@@ -36,3 +36,8 @@ class InvalidEmailAuthException extends AuthException {
 class GenericAuthException extends AuthException {
   const GenericAuthException([super.message = 'An authentication error occurred']);
 }
+
+/// Thrown when an operation is attempted before the provider is initialized
+class NotInitializedException extends AuthException {
+  const NotInitializedException([super.message = 'Auth provider not initialized. Call initialize() first.']);
+}
