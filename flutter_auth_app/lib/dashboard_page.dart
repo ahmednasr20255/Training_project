@@ -1,17 +1,19 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'services/auth/auth_service.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
   Future<void> _signOut(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
+    final authService = AuthService();
+    await authService.logout();
     // Navigation will be handled automatically by HomePage
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
+    final authService = AuthService();
+    final user = authService.currentUser;
     final userName = user?.displayName ?? 'User';
 
     return Scaffold(

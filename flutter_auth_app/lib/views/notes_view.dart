@@ -3,6 +3,8 @@ import 'package:flutter/services.dart';
 import 'dart:developer' as devtools;
 import '../../constants/routes.dart';
 import '../../services/auth/auth_service.dart';
+import '../../models/menu_action.dart';
+import '../../utilities/show_logout_dialog.dart';
 
 class NotesView extends StatefulWidget {
   const NotesView({super.key});
@@ -14,13 +16,33 @@ class NotesView extends StatefulWidget {
 class _NotesViewState extends State<NotesView> {
   final _authService = AuthService();
 
+  Future<void> _handleMenuAction(MenuAction action) async {
+    switch (action) {
+      case MenuAction.logout:
+        await _handleLogout();
+        break;
+      case MenuAction.settings:
+        if (mounted) {
+          Navigator.of(context).pushNamed(settingsRoute);
+        }
+        break;
+      case MenuAction.profile:
+        if (mounted) {
+          Navigator.of(context).pushNamed(profileRoute);
+        }
+        break;
+    }
+  }
+
   Future<void> _handleLogout() async {
     final shouldLogout = await showLogoutDialog(context);
     if (shouldLogout && mounted) {
       try {
         await _authService.logout();
         if (mounted) {
-          Navigator.of(context).pushNamedAndRemoveUntil(loginRoute, (_) => false);
+          Navigator.of(
+            context,
+          ).pushNamedAndRemoveUntil(loginRoute, (_) => false);
         }
       } catch (e) {
         devtools.log('Error during logout: $e');
@@ -58,41 +80,24 @@ class _NotesViewState extends State<NotesView> {
           ),
           actions: [
             IconButton(
-              onPressed: _handleLogout,
+              onPressed: () => _handleMenuAction(MenuAction.profile),
+              icon: const Icon(Icons.person),
+              tooltip: 'Profile',
+            ),
+            IconButton(
+              onPressed: () => _handleMenuAction(MenuAction.settings),
+              icon: const Icon(Icons.settings),
+              tooltip: 'Settings',
+            ),
+            IconButton(
+              onPressed: () => _handleMenuAction(MenuAction.logout),
               icon: const Icon(Icons.logout),
+              tooltip: 'Logout',
             ),
           ],
         ),
-        body: const Center(
-          child: Text('Welcome to Notes'),
-        ),
+        body: const Center(child: Text('Welcome to Notes')),
       ),
     );
   }
-}
-
-Future<bool> showLogoutDialog(BuildContext context) {
-  return showDialog<bool>(
-    context: context,
-    builder: (context) {
-      return AlertDialog(
-        title: const Text('Sign out'),
-        content: const Text('Are you sure you want to logout?'),
-        actions: [
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(false);
-            },
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              Navigator.of(context).pop(true);
-            },
-            child: const Text('Logout'),
-          ),
-        ],
-      );
-    },
-  ).then((value) => value ?? false);
 }

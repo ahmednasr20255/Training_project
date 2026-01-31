@@ -1,4 +1,6 @@
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:firebase_core/firebase_core.dart';
+import '../../firebase_options.dart';
 import 'auth_provider.dart';
 import 'auth_user.dart';
 import 'auth_exceptions.dart';
@@ -10,15 +12,34 @@ import 'dart:developer' as devtools;
 /// Firebase-specific exceptions to our custom [AuthException] types.
 class FirebaseAuthProvider implements BaseAuthProvider {
   final FirebaseAuth _firebaseAuth;
+  bool _isInitialized = false;
 
   FirebaseAuthProvider({FirebaseAuth? firebaseAuth})
       : _firebaseAuth = firebaseAuth ?? FirebaseAuth.instance;
 
   @override
   Future<void> initialize() async {
-    // Firebase is already initialized in main.dart
-    // This method is here for consistency with the interface
-    devtools.log('FirebaseAuthProvider initialized');
+    if (_isInitialized) {
+      devtools.log('FirebaseAuthProvider already initialized');
+      return;
+    }
+
+    try {
+      // Initialize Firebase if not already initialized
+      if (Firebase.apps.isEmpty) {
+        await Firebase.initializeApp(
+          options: DefaultFirebaseOptions.currentPlatform,
+        );
+        devtools.log('Firebase initialized');
+      } else {
+        devtools.log('Firebase already initialized');
+      }
+      _isInitialized = true;
+      devtools.log('FirebaseAuthProvider initialized');
+    } catch (e) {
+      devtools.log('Error initializing Firebase: $e');
+      rethrow;
+    }
   }
 
   @override

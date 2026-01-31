@@ -3,23 +3,28 @@ import 'auth_user.dart';
 import 'auth_exceptions.dart';
 import 'firebase_auth_provider.dart';
 
-/// Singleton service that provides authentication functionality
+/// Service that provides authentication functionality
 /// 
 /// This service acts as a facade over the authentication provider,
 /// making it easy to switch between different providers (Firebase, AWS, etc.)
 /// without changing the rest of the application code.
 class AuthService {
-  static final AuthService _instance = AuthService._internal();
-  factory AuthService() => _instance;
-  AuthService._internal();
-
+  static AuthService? _instance;
   late final BaseAuthProvider _provider;
 
-  /// Initialize the auth service with a provider
+  /// Private constructor for singleton pattern
+  AuthService._internal(this._provider);
+
+  /// Factory constructor that returns a singleton AuthService with FirebaseAuthProvider
+  factory AuthService() {
+    _instance ??= AuthService._internal(FirebaseAuthProvider());
+    return _instance!;
+  }
+
+  /// Initialize the auth service
   /// 
-  /// By default, uses FirebaseAuthProvider
-  Future<void> initialize({BaseAuthProvider? provider}) async {
-    _provider = provider ?? FirebaseAuthProvider();
+  /// This initializes Firebase and the authentication provider
+  Future<void> initialize() async {
     await _provider.initialize();
   }
 
