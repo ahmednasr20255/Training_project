@@ -9,7 +9,19 @@ import '../models/note.dart';
 /// - Local cache of all notes
 /// - Reactive stream of notes updates
 /// - CRUD operations that automatically update cache and stream
+/// - Singleton pattern to prevent multiple instances
 class NotesService {
+  // Singleton instance
+  static final NotesService _instance = NotesService._internal();
+  
+  // Factory constructor to get singleton instance
+  factory NotesService() {
+    return _instance;
+  }
+  
+  // Private constructor
+  NotesService._internal();
+  
   final DatabaseHelper _dbHelper = DatabaseHelper();
   
   // Local cache
@@ -25,27 +37,20 @@ class NotesService {
   // Track if database is initialized
   bool _isInitialized = false;
   
-  /// Ensure service is initialized
+  /// Ensure database is open
   /// 
-  /// Automatically called before operations that require database access
-  Future<void> _ensureInitialized() async {
-    if (_isInitialized) return;
-    
-    // Ensure database is open - this triggers database initialization
-    await _dbHelper.database;
-    
-    // Cache all notes from database (called when database opens)
-    await _cacheNotes();
-    
-    _isInitialized = true;
-  }
-  
-  /// Initialize the service and cache notes from database
-  /// 
-  /// Should be called when the service is first created
-  /// This will automatically call _cacheNotes() when database opens
-  Future<void> initialize() async {
-    await _ensureInitialized();
+  /// Safely opens database if not already opened.
+  /// This prevents multiple database instances during hot reload.
+  Future<void> ensureDbIsOpen() async {
+    if (!_isInitialized) {
+      // Ensure database is open - this triggers database initialization
+      await _dbHelper.database;
+      
+      // Cache all notes from database (called when database opens)
+      await _cacheNotes();
+      
+      _isInitialized = true;
+    }
   }
   
   /// Private method to cache notes from database
@@ -66,7 +71,7 @@ class NotesService {
   /// 
   /// Tries to get existing user, if not found creates a new user
   Future<DatabaseUser> getOrCreateUser(String email) async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     // Try to get existing user
     final existingUser = await _dbHelper.getUserByEmail(email);
     if (existingUser != null) {
@@ -93,7 +98,7 @@ class NotesService {
     required int userId,
     required String text,
   }) async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     final note = Note(
       id: noteId,
       userId: userId,
@@ -117,7 +122,7 @@ class NotesService {
   /// 
   /// Returns null if note not found
   Future<Note?> getNote(String noteId) async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     // First check cache
     try {
       final cachedNote = _notes.firstWhere((note) => note.id == noteId);
@@ -146,7 +151,7 @@ class NotesService {
     String? text,
     int? isSyncedWithCloud,
   }) async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     final existingNote = await _dbHelper.getNoteById(noteId);
     if (existingNote == null) {
       throw Exception('Note not found');
@@ -178,7 +183,7 @@ class NotesService {
   /// 
   /// Updates cache and stream after deletion
   Future<void> deleteNote(String noteId) async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     await _dbHelper.deleteNote(noteId);
     
     // Update cache
@@ -192,7 +197,7 @@ class NotesService {
   /// 
   /// Updates cache and stream after deletion
   Future<void> deleteAllNotes() async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     await _dbHelper.deleteAllNotes();
     
     // Update cache
@@ -206,11 +211,13 @@ class NotesService {
   /// 
   /// Returns notes from cache filtered by userId
   Future<List<Note>> getUserNotes(int userId) async {
+    await ensureDbIsOpen();
     return _notes.where((note) => note.userId == userId).toList();
   }
   
   /// Get unsynced notes for a user (for future cloud sync)
   Future<List<Note>> getUnsyncedNotes(int userId) async {
+    await ensureDbIsOpen();
     return await _dbHelper.getUnsyncedNotes(userId);
   }
   
@@ -218,7 +225,7 @@ class NotesService {
   /// 
   /// Updates cache and stream after marking as synced
   Future<void> markNoteAsSynced(String noteId) async {
-    await _ensureInitialized();
+    await ensureDbIsOpen();
     await _dbHelper.markNoteAsSynced(noteId);
     
     // Update cache
@@ -229,11 +236,33 @@ class NotesService {
     }
   }
   
+  /// Close the database connection
+  /// 
+  /// Closes the database connection and resets initialization state.
+  /// The stream controller remains open to allow continued stream access.
+  /// Should be called when the database connection is no longer needed.
+  /// Note: In a singleton pattern, this should be used carefully
+  /// to avoid closing the database while other parts of the app still need it.
+  Future<void> closeDatabase() async {
+    await _dbHelper.close();
+    _isInitialized = false;
+  }
+  
+  /// Close the service and all resources
+  /// 
+  /// Closes both the database connection and the stream controller.
+  /// Should be called when the service is no longer needed (e.g., app shutdown).
+  Future<void> close() async {
+    await _notesStreamController.close();
+    await _dbHelper.close();
+    _isInitialized = false;
+  }
+  
   /// Dispose the service and close resources
   /// 
   /// Should be called when the service is no longer needed
+  @Deprecated('Use close() instead')
   Future<void> dispose() async {
-    await _notesStreamController.close();
-    await _dbHelper.close();
+    await close();
   }
 }
