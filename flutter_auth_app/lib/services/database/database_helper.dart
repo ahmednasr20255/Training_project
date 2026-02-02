@@ -192,6 +192,19 @@ class DatabaseHelper {
     }
   }
 
+  /// Read: Get all notes from the database
+  /// 
+  /// Returns a list of all notes ordered by id
+  Future<List<Note>> getAllNotes() async {
+    final db = await database;
+    final results = await db.query(
+      _notesTable,
+      orderBy: '$_noteIdColumn ASC',
+    );
+
+    return results.map((row) => Note.fromRow(row)).toList();
+  }
+
   /// Read: Get all notes for a specific user
   /// 
   /// Returns a list of notes ordered by id
@@ -256,6 +269,18 @@ class DatabaseHelper {
       );
     } catch (e) {
       throw Exception('Failed to delete note: $e');
+    }
+  }
+
+  /// Delete all notes from the database
+  /// 
+  /// Returns the number of rows deleted
+  Future<int> deleteAllNotes() async {
+    final db = await database;
+    try {
+      return await db.delete(_notesTable);
+    } catch (e) {
+      throw Exception('Failed to delete all notes: $e');
     }
   }
 
