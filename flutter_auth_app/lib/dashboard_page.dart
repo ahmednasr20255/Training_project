@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'views/notes_view.dart';
+import 'views/notes/notes_view.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});

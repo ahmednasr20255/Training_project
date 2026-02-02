@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import 'package:uuid/uuid.dart';
-import '../services/notes_service.dart';
-import '../services/auth/firebase_auth_user.dart';
-import '../models/note.dart';
-import '../models/database_user.dart';
+import '../../services/notes_service.dart';
+import '../../services/auth/firebase_auth_user.dart';
+import '../../models/note.dart';
+import '../../models/database_user.dart';
+import '../../constants/routes.dart';
 
 class NotesView extends StatefulWidget {
   const NotesView({super.key});
@@ -175,10 +176,19 @@ class _NotesViewState extends State<NotesView> {
   Widget build(BuildContext context) {
     return Scaffold(
       appBar: AppBar(
-        title: const Text('My Notes'),
+        title: const Text('Your Notes'),
         backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
         elevation: 0,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.add),
+            onPressed: () {
+              Navigator.pushNamed(context, Routes.newNoteRoute);
+            },
+            tooltip: 'New Note',
+          ),
+        ],
       ),
       body: Column(
         children: [
