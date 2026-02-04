@@ -6,6 +6,7 @@ import '../../services/auth/firebase_auth_user.dart';
 import '../../models/note.dart';
 import '../../models/database_user.dart';
 import '../../constants/routes.dart';
+import 'notes_list_view.dart';
 
 class NotesView extends StatefulWidget {
   const NotesView({super.key});
@@ -81,6 +82,32 @@ class _NotesViewState extends State<NotesView> {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
             content: Text('Error adding note: $e'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+    }
+  }
+
+  /// Handle note deletion
+  /// Connects with NoteService.deleteNote() which deletes from SQLite and updates stream
+  Future<void> _handleDeleteNote(Note note) async {
+    try {
+      await _notesService.deleteNote(note.id);
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Note deleted'),
+            backgroundColor: Colors.orange,
+            duration: Duration(seconds: 2),
+          ),
+        );
+      }
+    } catch (e) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text('Error deleting note: $e'),
             backgroundColor: Colors.red,
           ),
         );
@@ -240,37 +267,10 @@ class _NotesViewState extends State<NotesView> {
                             .where((note) => note.text.trim().isNotEmpty)
                             .toList();
 
-                        // If filtered list is empty, display "No notes yet" in Center widget
-                        if (userNotes.isEmpty) {
-                          return const Center(
-                            child: Text('No notes yet'),
-                          );
-                        }
-
-                        // Display notes using ListView.builder
-                        return ListView.builder(
-                          padding: const EdgeInsets.all(16),
-                          itemCount: userNotes.length,
-                          itemBuilder: (context, index) {
-                            final note = userNotes[index];
-                            
-                            // Each note displayed using ListTile
-                            return ListTile(
-                              title: Text(
-                                note.text,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                              // Add onTap to navigate to newNoteRoute with note as argument
-                              onTap: () {
-                                Navigator.pushNamed(
-                                  context,
-                                  Routes.newNoteRoute,
-                                  arguments: note,
-                                );
-                              },
-                            );
-                          },
+                        // Use NotesListView widget
+                        return NotesListView(
+                          notes: userNotes,
+                          onDeleteNote: _handleDeleteNote,
                         );
                       }
 
