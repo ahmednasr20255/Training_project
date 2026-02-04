@@ -16,6 +16,7 @@ class _NewNoteViewState extends State<NewNoteView> {
   Note? _note;
   late NotesService _notesService;
   late TextEditingController _textController;
+  bool _hasReadArguments = false;
 
   @override
   void initState() {
@@ -29,6 +30,27 @@ class _NewNoteViewState extends State<NewNoteView> {
     
     // Setup text controller listener for auto-save
     _initTextControllerListener();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    
+    // Read incoming Note argument from ModalRoute settings
+    // This must be done in didChangeDependencies, not initState
+    if (!_hasReadArguments) {
+      final route = ModalRoute.of(context);
+      if (route != null) {
+        final arguments = route.settings.arguments;
+        if (arguments is Note) {
+          // If a note is passed, load its text into TextEditingController
+          _note = arguments;
+          _textController.text = _note!.text;
+          // Do not create a new note
+        }
+      }
+      _hasReadArguments = true;
+    }
   }
 
   /// Setup text controller listener to auto-save on text change
@@ -46,11 +68,12 @@ class _NewNoteViewState extends State<NewNoteView> {
 
   /// Create a new note or return existing note
   Future<Note> createNewNote() async {
-    // If _note exists, return it
+    // If _note exists (passed as argument), return it
     if (_note != null) {
       return _note!;
     }
 
+    // If no note is passed, create new note as before
     // Get current authenticated user
     final firebaseUser = FirebaseAuth.instance.currentUser;
     if (firebaseUser?.email == null) {
@@ -97,9 +120,11 @@ class _NewNoteViewState extends State<NewNoteView> {
   }
 
   /// Save note if text is not empty
+  /// Ensures editing an existing note updates the database and stream
   Future<void> _saveNoteIfTextNotEmpty() async {
     if (_textController.text.trim().isNotEmpty && _note != null) {
       try {
+        // Update note in database - this will automatically update the stream
         await _notesService.updateNote(
           noteId: _note!.id,
           text: _textController.text.trim(),
@@ -166,8 +191,10 @@ class _NewNoteViewState extends State<NewNoteView> {
                   ElevatedButton(
                     onPressed: () {
                       setState(() {
-                        // Retry by resetting _note
-                        _note = null;
+                        // Retry by resetting _note (only if it wasn't passed as argument)
+                        if (ModalRoute.of(context)?.settings.arguments is! Note) {
+                          _note = null;
+                        }
                       });
                     },
                     child: const Text('Retry'),
@@ -177,13 +204,8 @@ class _NewNoteViewState extends State<NewNoteView> {
             );
           }
 
-          // Note created successfully
+          // Note created/loaded successfully
           if (snapshot.hasData) {
-            // Update text controller with note text if it's empty
-            if (_textController.text.isEmpty && snapshot.data!.text.isNotEmpty) {
-              _textController.text = snapshot.data!.text;
-            }
-
             // Display TextField
             return Padding(
               padding: const EdgeInsets.all(16.0),

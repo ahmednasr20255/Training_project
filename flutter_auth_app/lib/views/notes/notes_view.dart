@@ -88,90 +88,6 @@ class _NotesViewState extends State<NotesView> {
     }
   }
 
-  Future<void> _deleteNote(String noteId) async {
-    try {
-      await _notesService.deleteNote(noteId);
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Note deleted'),
-            backgroundColor: Colors.orange,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error deleting note: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
-  Future<void> _updateNote(Note note, String newText) async {
-    try {
-      await _notesService.updateNote(
-        noteId: note.id,
-        text: newText,
-      );
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Note updated'),
-            backgroundColor: Colors.green,
-            duration: Duration(seconds: 2),
-          ),
-        );
-      }
-    } catch (e) {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          SnackBar(
-            content: Text('Error updating note: $e'),
-            backgroundColor: Colors.red,
-          ),
-        );
-      }
-    }
-  }
-
-  void _showEditDialog(Note note) {
-    final controller = TextEditingController(text: note.text);
-    showDialog(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Edit Note'),
-        content: TextField(
-          controller: controller,
-          maxLines: 5,
-          decoration: const InputDecoration(
-            hintText: 'Enter note text',
-            border: OutlineInputBorder(),
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(context),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () {
-              if (controller.text.trim().isNotEmpty) {
-                _updateNote(note, controller.text.trim());
-              }
-              Navigator.pop(context);
-            },
-            child: const Text('Save'),
-          ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     return Scaffold(
@@ -313,41 +229,21 @@ class _NotesViewState extends State<NotesView> {
                         );
                       }
 
-                      // Display notes when snapshot.hasData
-                      // Fix: Check hasData first, not just waiting state
+                      // Refactor: Use snapshot.hasData instead of connectionState checks
                       if (notesSnapshot.hasData) {
-                        // Get notes and filter by current user
+                        // Get notes from snapshot.data
                         final allNotes = notesSnapshot.data!;
+                        
+                        // Filter by current user and filter out notes with empty text
                         final userNotes = allNotes
                             .where((note) => note.userId == user.id)
+                            .where((note) => note.text.trim().isNotEmpty)
                             .toList();
 
-                        // Empty state
+                        // If filtered list is empty, display "No notes yet" in Center widget
                         if (userNotes.isEmpty) {
-                          return Center(
-                            child: Column(
-                              mainAxisAlignment: MainAxisAlignment.center,
-                              children: [
-                                Icon(Icons.note_add,
-                                    size: 64, color: Colors.grey[400]),
-                                const SizedBox(height: 16),
-                                Text(
-                                  'No notes yet',
-                                  style: TextStyle(
-                                    fontSize: 18,
-                                    color: Colors.grey[600],
-                                  ),
-                                ),
-                                const SizedBox(height: 8),
-                                Text(
-                                  'Add your first note above',
-                                  style: TextStyle(
-                                    fontSize: 14,
-                                    color: Colors.grey[500],
-                                  ),
-                                ),
-                              ],
-                            ),
+                          return const Center(
+                            child: Text('No notes yet'),
                           );
                         }
 
@@ -357,35 +253,22 @@ class _NotesViewState extends State<NotesView> {
                           itemCount: userNotes.length,
                           itemBuilder: (context, index) {
                             final note = userNotes[index];
-                            return Card(
-                              margin: const EdgeInsets.only(bottom: 12),
-                              elevation: 2,
-                              shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(12),
+                            
+                            // Each note displayed using ListTile
+                            return ListTile(
+                              title: Text(
+                                note.text,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
                               ),
-                              child: ListTile(
-                                contentPadding: const EdgeInsets.all(16),
-                                title: Text(
-                                  note.text,
-                                  style: const TextStyle(
-                                    fontSize: 16,
-                                    fontWeight: FontWeight.w500,
-                                  ),
-                                ),
-                                trailing: Row(
-                                  mainAxisSize: MainAxisSize.min,
-                                  children: [
-                                    IconButton(
-                                      icon: const Icon(Icons.edit, color: Colors.blue),
-                                      onPressed: () => _showEditDialog(note),
-                                    ),
-                                    IconButton(
-                                      icon: const Icon(Icons.delete, color: Colors.red),
-                                      onPressed: () => _deleteNote(note.id),
-                                    ),
-                                  ],
-                                ),
-                              ),
+                              // Add onTap to navigate to newNoteRoute with note as argument
+                              onTap: () {
+                                Navigator.pushNamed(
+                                  context,
+                                  Routes.newNoteRoute,
+                                  arguments: note,
+                                );
+                              },
                             );
                           },
                         );
