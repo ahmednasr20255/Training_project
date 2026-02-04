@@ -239,9 +239,30 @@ class DatabaseHelper {
     return Note.fromRow(results.first);
   }
 
+  /// Read: Get a specific note by ID for a specific user
+  /// 
+  /// Returns null if note not found or doesn't belong to user
+  /// Uses WHERE id = noteId AND user_id = userId
+  Future<Note?> getNoteByIdForUser(String noteId, int userId) async {
+    final db = await database;
+    final results = await db.query(
+      _notesTable,
+      where: '$_noteIdColumn = ? AND $_noteUserIdColumn = ?',
+      whereArgs: [noteId, userId],
+      limit: 1,
+    );
+
+    if (results.isEmpty) {
+      return null;
+    }
+
+    return Note.fromRow(results.first);
+  }
+
   /// Update: Modify an existing note
   /// 
   /// Returns the number of rows affected (should be 1 if successful)
+  /// Uses WHERE id = noteId (user_id is already in the note object)
   Future<int> updateNote(Note note) async {
     final db = await database;
     try {
@@ -256,9 +277,28 @@ class DatabaseHelper {
     }
   }
 
+  /// Update: Modify an existing note for a specific user
+  /// 
+  /// Returns the number of rows affected (should be 1 if successful)
+  /// Uses WHERE id = noteId AND user_id = userId to prevent cross-user updates
+  Future<int> updateNoteForUser(Note note, int userId) async {
+    final db = await database;
+    try {
+      return await db.update(
+        _notesTable,
+        note.toMap(),
+        where: '$_noteIdColumn = ? AND $_noteUserIdColumn = ?',
+        whereArgs: [note.id, userId],
+      );
+    } catch (e) {
+      throw Exception('Failed to update note: $e');
+    }
+  }
+
   /// Delete: Remove a note by ID
   /// 
   /// Returns the number of rows affected (should be 1 if successful)
+  /// Uses WHERE id = noteId
   Future<int> deleteNote(String noteId) async {
     final db = await database;
     try {
@@ -266,6 +306,23 @@ class DatabaseHelper {
         _notesTable,
         where: '$_noteIdColumn = ?',
         whereArgs: [noteId],
+      );
+    } catch (e) {
+      throw Exception('Failed to delete note: $e');
+    }
+  }
+
+  /// Delete: Remove a note by ID for a specific user
+  /// 
+  /// Returns the number of rows affected (should be 1 if successful)
+  /// Uses WHERE id = noteId AND user_id = userId to prevent cross-user deletion
+  Future<int> deleteNoteForUser(String noteId, int userId) async {
+    final db = await database;
+    try {
+      return await db.delete(
+        _notesTable,
+        where: '$_noteIdColumn = ? AND $_noteUserIdColumn = ?',
+        whereArgs: [noteId, userId],
       );
     } catch (e) {
       throw Exception('Failed to delete note: $e');

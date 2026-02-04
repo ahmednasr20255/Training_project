@@ -43,8 +43,13 @@ class _NotesViewState extends State<NotesView> {
     // Open database in initState
     await _notesService.ensureDbIsOpen();
     
-    // Get or create user
-    return await _notesService.getOrCreateUser(email);
+    // Get or create user (this will also cache notes and set current user)
+    final user = await _notesService.getOrCreateUser(email);
+    
+    // Ensure notes are loaded and stream is ready
+    // The getOrCreateUser already calls _cacheNotesForUser which pushes to stream
+    
+    return user;
   }
 
   @override
@@ -220,10 +225,8 @@ class _NotesViewState extends State<NotesView> {
                   );
                 }
 
-                // User loaded - now use StreamBuilder to listen to allNotes stream
+                // User loaded - now use StreamBuilder to listen to user-specific notes stream
                 if (userSnapshot.hasData) {
-                  final user = userSnapshot.data!;
-                  
                   return StreamBuilder<List<Note>>(
                     stream: _notesService.allNotes,
                     builder: (context, notesSnapshot) {
@@ -257,13 +260,10 @@ class _NotesViewState extends State<NotesView> {
                       }
 
                       // Refactor: Use snapshot.hasData instead of connectionState checks
+                      // The stream already returns user-specific notes, so no need to filter again
                       if (notesSnapshot.hasData) {
-                        // Get notes from snapshot.data
-                        final allNotes = notesSnapshot.data!;
-                        
-                        // Filter by current user and filter out notes with empty text
-                        final userNotes = allNotes
-                            .where((note) => note.userId == user.id)
+                        // Get notes from snapshot.data (already filtered by user)
+                        final userNotes = notesSnapshot.data!
                             .where((note) => note.text.trim().isNotEmpty)
                             .toList();
 

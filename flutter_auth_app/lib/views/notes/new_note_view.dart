@@ -67,9 +67,19 @@ class _NewNoteViewState extends State<NewNoteView> {
   }
 
   /// Create a new note or return existing note
+  /// 
+  /// If note is passed as argument, validates ownership before returning
+  /// If no note is passed, creates new note linked to logged-in user
   Future<Note> createNewNote() async {
-    // If _note exists (passed as argument), return it
+    // If _note exists (passed as argument), validate ownership
     if (_note != null) {
+      // Verify the note belongs to current user by fetching it from database
+      // This prevents cross-user note access
+      final verifiedNote = await _notesService.getNote(_note!.id);
+      if (verifiedNote == null) {
+        throw Exception('Note not found or access denied');
+      }
+      _note = verifiedNote;
       return _note!;
     }
 
@@ -85,7 +95,7 @@ class _NewNoteViewState extends State<NewNoteView> {
     // Get or create user in database
     final dbUser = await _notesService.getOrCreateUser(authUser.email);
     
-    // Create new note using NotesService
+    // Create new note using NotesService (linked to logged-in user)
     final noteId = const Uuid().v4();
     final newNote = await _notesService.createNote(
       noteId: noteId,
