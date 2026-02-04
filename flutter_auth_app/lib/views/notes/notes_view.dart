@@ -284,14 +284,6 @@ class _NotesViewState extends State<NotesView> {
                   return StreamBuilder<List<Note>>(
                     stream: _notesService.allNotes,
                     builder: (context, notesSnapshot) {
-                      // Loading state while waiting for notes stream
-                      // Note: StreamBuilder may not have data immediately, so we show loading
-                      // only if we haven't received any data yet
-                      if (notesSnapshot.connectionState == ConnectionState.waiting && 
-                          !notesSnapshot.hasData) {
-                        return const Center(child: CircularProgressIndicator());
-                      }
-
                       // Error state
                       if (notesSnapshot.hasError) {
                         return Center(
@@ -321,80 +313,86 @@ class _NotesViewState extends State<NotesView> {
                         );
                       }
 
-                      // Get notes and filter by current user
-                      // Use empty list if no data yet
-                      final allNotes = notesSnapshot.data ?? [];
-                      final userNotes = allNotes
-                          .where((note) => note.userId == user.id)
-                          .toList();
+                      // Display notes when snapshot.hasData
+                      // Fix: Check hasData first, not just waiting state
+                      if (notesSnapshot.hasData) {
+                        // Get notes and filter by current user
+                        final allNotes = notesSnapshot.data!;
+                        final userNotes = allNotes
+                            .where((note) => note.userId == user.id)
+                            .toList();
 
-                      // Empty state
-                      if (userNotes.isEmpty) {
-                        return Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              Icon(Icons.note_add,
-                                  size: 64, color: Colors.grey[400]),
-                              const SizedBox(height: 16),
-                              Text(
-                                'No notes yet',
-                                style: TextStyle(
-                                  fontSize: 18,
-                                  color: Colors.grey[600],
+                        // Empty state
+                        if (userNotes.isEmpty) {
+                          return Center(
+                            child: Column(
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Icon(Icons.note_add,
+                                    size: 64, color: Colors.grey[400]),
+                                const SizedBox(height: 16),
+                                Text(
+                                  'No notes yet',
+                                  style: TextStyle(
+                                    fontSize: 18,
+                                    color: Colors.grey[600],
+                                  ),
+                                ),
+                                const SizedBox(height: 8),
+                                Text(
+                                  'Add your first note above',
+                                  style: TextStyle(
+                                    fontSize: 14,
+                                    color: Colors.grey[500],
+                                  ),
+                                ),
+                              ],
+                            ),
+                          );
+                        }
+
+                        // Display notes using ListView.builder
+                        return ListView.builder(
+                          padding: const EdgeInsets.all(16),
+                          itemCount: userNotes.length,
+                          itemBuilder: (context, index) {
+                            final note = userNotes[index];
+                            return Card(
+                              margin: const EdgeInsets.only(bottom: 12),
+                              elevation: 2,
+                              shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(12),
+                              ),
+                              child: ListTile(
+                                contentPadding: const EdgeInsets.all(16),
+                                title: Text(
+                                  note.text,
+                                  style: const TextStyle(
+                                    fontSize: 16,
+                                    fontWeight: FontWeight.w500,
+                                  ),
+                                ),
+                                trailing: Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    IconButton(
+                                      icon: const Icon(Icons.edit, color: Colors.blue),
+                                      onPressed: () => _showEditDialog(note),
+                                    ),
+                                    IconButton(
+                                      icon: const Icon(Icons.delete, color: Colors.red),
+                                      onPressed: () => _deleteNote(note.id),
+                                    ),
+                                  ],
                                 ),
                               ),
-                              const SizedBox(height: 8),
-                              Text(
-                                'Add your first note above',
-                                style: TextStyle(
-                                  fontSize: 14,
-                                  color: Colors.grey[500],
-                                ),
-                              ),
-                            ],
-                          ),
+                            );
+                          },
                         );
                       }
 
-                      // Display notes using ListView.builder
-                      return ListView.builder(
-                        padding: const EdgeInsets.all(16),
-                        itemCount: userNotes.length,
-                        itemBuilder: (context, index) {
-                          final note = userNotes[index];
-                          return Card(
-                            margin: const EdgeInsets.only(bottom: 12),
-                            elevation: 2,
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: ListTile(
-                              contentPadding: const EdgeInsets.all(16),
-                              title: Text(
-                                note.text,
-                                style: const TextStyle(
-                                  fontSize: 16,
-                                  fontWeight: FontWeight.w500,
-                                ),
-                              ),
-                              trailing: Row(
-                                mainAxisSize: MainAxisSize.min,
-                                children: [
-                                  IconButton(
-                                    icon: const Icon(Icons.edit, color: Colors.blue),
-                                    onPressed: () => _showEditDialog(note),
-                                  ),
-                                  IconButton(
-                                    icon: const Icon(Icons.delete, color: Colors.red),
-                                    onPressed: () => _deleteNote(note.id),
-                                  ),
-                                ],
-                              ),
-                            ),
-                          );
-                        },
-                      );
+                      // Loading state - only show if we don't have data yet
+                      return const Center(child: CircularProgressIndicator());
                     },
                   );
                 }
