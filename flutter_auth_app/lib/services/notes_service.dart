@@ -2,6 +2,8 @@ import 'dart:async';
 import 'database/database_helper.dart';
 import '../models/database_user.dart';
 import '../models/note.dart';
+import 'notes_service_exceptions.dart';
+import '../utilities/extensions/list_filter.dart';
 
 /// Service class for managing notes with local caching and reactive streams
 /// 
@@ -29,35 +31,47 @@ class NotesService {
   // ignore: prefer_final_fields
   List<Note> _notes = [];
   
-  // Current user ID - tracks the logged-in user
-  int? _currentUserId;
+  // Current user - tracks the logged-in user
+  DatabaseUser? _currentUser;
   
   // Stream controller for broadcasting notes updates
   final StreamController<List<Note>> _notesStreamController = 
       StreamController<List<Note>>.broadcast();
   
+  /// Getter for current user
+  DatabaseUser? get currentUser => _currentUser;
+  
+  /// Setter for current user
+  void setCurrentUser(DatabaseUser user) {
+    _currentUser = user;
+  }
+  
   // Expose user-specific stream getter
   Stream<List<Note>> get allNotes {
-    if (_currentUserId == null) {
-      return Stream.value([]);
+    // Throw exception if current user is not set
+    if (_currentUser == null) {
+      throw UserShouldBeSetBeforeReadingAllNotes(
+        'Current user must be set before reading notes. Call setCurrentUser() first.',
+      );
     }
+    
     // Get current user's notes from cache immediately
     final currentUserNotes = _notes
-        .where((note) => note.userId == _currentUserId)
+        .where((note) => note.userId == _currentUser!.id)
         .toList();
     
     // Return stream that starts with current data immediately, then listens for updates
+    // Use filter extension to filter notes by currentUser.id
     return Stream.multi((controller) {
       // Send initial data immediately
       controller.add(List.unmodifiable(currentUserNotes));
       
-      // Then listen for updates and filter by current user
-      final subscription = _notesStreamController.stream.listen((allNotes) {
-        final userNotes = allNotes
-            .where((note) => note.userId == _currentUserId)
-            .toList();
-        controller.add(List.unmodifiable(userNotes));
-      });
+      // Then listen for updates and filter by current user using the filter extension
+      final subscription = _notesStreamController.stream
+          .filter((note) => note.userId == _currentUser!.id)
+          .listen((userNotes) {
+            controller.add(List.unmodifiable(userNotes));
+          });
       
       // Cancel subscription when stream is closed
       controller.onCancel = () {
@@ -69,16 +83,10 @@ class NotesService {
   // Track if database is initialized
   bool _isInitialized = false;
   
-  /// Set the current user ID
-  /// This should be called when user logs in
-  void setCurrentUserId(int userId) {
-    _currentUserId = userId;
-  }
-  
-  /// Clear the current user ID
+  /// Clear the current user
   /// This should be called when user logs out
-  void clearCurrentUserId() {
-    _currentUserId = null;
+  void clearCurrentUser() {
+    _currentUser = null;
     _notes.clear();
     _notesStreamController.add([]);
   }
@@ -110,7 +118,7 @@ class NotesService {
       _notes.sort((a, b) => a.id.compareTo(b.id));
       
       // Push filtered list to stream (only current user's notes)
-      if (_currentUserId == userId) {
+      if (_currentUser != null && _currentUser!.id == userId) {
         _notesStreamController.add(List.unmodifiable(
           _notes.where((note) => note.userId == userId).toList()
         ));
@@ -125,14 +133,14 @@ class NotesService {
   /// Get or create a user by email
   /// 
   /// Tries to get existing user, if not found creates a new user
-  /// Also sets the current user ID and caches their notes
+  /// Also sets the current user and caches their notes
   Future<DatabaseUser> getOrCreateUser(String email) async {
     await ensureDbIsOpen();
     // Try to get existing user
     final existingUser = await _dbHelper.getUserByEmail(email);
     if (existingUser != null) {
       // Set current user and cache their notes
-      setCurrentUserId(existingUser.id);
+      setCurrentUser(existingUser);
       await _cacheNotesForUser(existingUser.id);
       return existingUser;
     }
@@ -145,7 +153,7 @@ class NotesService {
     }
     
     // Set current user (new user has no notes yet)
-    setCurrentUserId(newUser.id);
+    setCurrentUser(newUser);
     _notesStreamController.add([]);
     
     return newUser;
@@ -166,7 +174,7 @@ class NotesService {
     await ensureDbIsOpen();
     
     // Prevent cross-user note creation
-    if (_currentUserId != null && userId != _currentUserId) {
+    if (_currentUser != null && userId != _currentUser!.id) {
       throw Exception('Cannot create note for different user');
     }
     
@@ -184,9 +192,9 @@ class NotesService {
     _notes.sort((a, b) => a.id.compareTo(b.id));
     
     // Push updated list to stream (only current user's notes)
-    if (_currentUserId == userId) {
+    if (_currentUser != null && _currentUser!.id == userId) {
       _notesStreamController.add(List.unmodifiable(
-        _notes.where((note) => note.userId == _currentUserId).toList()
+        _notes.where((note) => note.userId == _currentUser!.id).toList()
       ));
     }
     
@@ -211,12 +219,12 @@ class NotesService {
   Future<Note?> getNote(String noteId) async {
     await ensureDbIsOpen();
     
-    if (_currentUserId == null) {
+    if (_currentUser == null) {
       throw Exception('No user logged in');
     }
     
     // Get note from database with user validation (uses WHERE id = noteId AND user_id = currentUserId)
-    final note = await _dbHelper.getNoteByIdForUser(noteId, _currentUserId!);
+    final note = await _dbHelper.getNoteByIdForUser(noteId, _currentUser!.id);
     
     if (note == null) {
       return null;
@@ -229,7 +237,7 @@ class NotesService {
       
       // Push updated list to stream (only current user's notes)
       _notesStreamController.add(List.unmodifiable(
-        _notes.where((note) => note.userId == _currentUserId).toList()
+        _notes.where((note) => note.userId == _currentUser!.id).toList()
       ));
     }
     
@@ -249,12 +257,12 @@ class NotesService {
   }) async {
     await ensureDbIsOpen();
     
-    if (_currentUserId == null) {
+    if (_currentUser == null) {
       throw Exception('No user logged in');
     }
     
     // Get existing note from database with user validation
-    final existingNote = await _dbHelper.getNoteByIdForUser(noteId, _currentUserId!);
+    final existingNote = await _dbHelper.getNoteByIdForUser(noteId, _currentUser!.id);
     if (existingNote == null) {
       throw Exception('Note not found or access denied');
     }
@@ -265,7 +273,8 @@ class NotesService {
     );
     
     // Update in database using WHERE id = noteId AND user_id = currentUserId
-    await _dbHelper.updateNoteForUser(updatedNote, _currentUserId!);
+    // Fix: The updateNoteForUser already uses WHERE clause with noteId
+    await _dbHelper.updateNoteForUser(updatedNote, _currentUser!.id);
     
     // Update cache
     final index = _notes.indexWhere((note) => note.id == noteId);
@@ -278,7 +287,7 @@ class NotesService {
     
     // Push updated list to stream (only current user's notes)
     _notesStreamController.add(List.unmodifiable(
-      _notes.where((note) => note.userId == _currentUserId).toList()
+      _notes.where((note) => note.userId == _currentUser!.id).toList()
     ));
     
     return updatedNote;
@@ -292,25 +301,25 @@ class NotesService {
   Future<void> deleteNote(String noteId) async {
     await ensureDbIsOpen();
     
-    if (_currentUserId == null) {
+    if (_currentUser == null) {
       throw Exception('No user logged in');
     }
     
     // Get note to verify ownership
-    final note = await _dbHelper.getNoteByIdForUser(noteId, _currentUserId!);
+    final note = await _dbHelper.getNoteByIdForUser(noteId, _currentUser!.id);
     if (note == null) {
       throw Exception('Note not found or access denied');
     }
     
     // Delete from database using WHERE id = noteId AND user_id = currentUserId
-    await _dbHelper.deleteNoteForUser(noteId, _currentUserId!);
+    await _dbHelper.deleteNoteForUser(noteId, _currentUser!.id);
     
     // Update cache
     _notes.removeWhere((note) => note.id == noteId);
     
     // Push updated list to stream (only current user's notes)
     _notesStreamController.add(List.unmodifiable(
-      _notes.where((note) => note.userId == _currentUserId).toList()
+      _notes.where((note) => note.userId == _currentUser!.id).toList()
     ));
   }
   
@@ -320,15 +329,15 @@ class NotesService {
   Future<void> deleteAllNotes() async {
     await ensureDbIsOpen();
     
-    if (_currentUserId == null) {
+    if (_currentUser == null) {
       throw Exception('No user logged in');
     }
     
     // Delete all notes for current user using WHERE user_id = currentUserId
-    await _dbHelper.deleteAllNotesForUser(_currentUserId!);
+    await _dbHelper.deleteAllNotesForUser(_currentUser!.id);
     
     // Update cache
-    _notes.removeWhere((note) => note.userId == _currentUserId);
+    _notes.removeWhere((note) => note.userId == _currentUser!.id);
     
     // Push updated list to stream
     _notesStreamController.add([]);
@@ -357,12 +366,12 @@ class NotesService {
   Future<void> markNoteAsSynced(String noteId) async {
     await ensureDbIsOpen();
     
-    if (_currentUserId == null) {
+    if (_currentUser == null) {
       throw Exception('No user logged in');
     }
     
     // Get note to verify ownership (uses WHERE id = noteId AND user_id = currentUserId)
-    final note = await _dbHelper.getNoteByIdForUser(noteId, _currentUserId!);
+    final note = await _dbHelper.getNoteByIdForUser(noteId, _currentUser!.id);
     if (note == null) {
       throw Exception('Note not found or access denied');
     }
@@ -376,7 +385,7 @@ class NotesService {
       
       // Push updated list to stream (only current user's notes)
       _notesStreamController.add(List.unmodifiable(
-        _notes.where((note) => note.userId == _currentUserId).toList()
+        _notes.where((note) => note.userId == _currentUser!.id).toList()
       ));
     }
   }
@@ -401,7 +410,7 @@ class NotesService {
     await _notesStreamController.close();
     await _dbHelper.close();
     _isInitialized = false;
-    _currentUserId = null;
+    _currentUser = null;
   }
   
   /// Dispose the service and close resources

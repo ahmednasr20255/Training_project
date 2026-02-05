@@ -58,6 +58,7 @@ class _NotesViewState extends State<NotesView> {
     // Note: This closes the database connection but keeps the stream controller open.
     // The database will be automatically reopened on next access via ensureDbIsOpen() if needed.
     _notesService.closeDatabase();
+    _notesService.clearCurrentUser(); // Clear current user on dispose
     _noteController.dispose();
     super.dispose();
   }
