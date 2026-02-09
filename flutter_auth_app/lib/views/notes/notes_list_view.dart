@@ -1,5 +1,5 @@
 import 'package:flutter/material.dart';
-import '../../models/note.dart';
+import '../../services/cloud/cloud_note.dart';
 import '../../constants/routes.dart';
 import '../../utilities/dialogs/delete_dialog.dart';
 
@@ -12,8 +12,8 @@ import '../../utilities/dialogs/delete_dialog.dart';
 /// - Calls a callback when delete is confirmed
 /// - Navigates to edit note on tap
 class NotesListView extends StatelessWidget {
-  final List<Note> notes;
-  final Function(Note) onDeleteNote;
+  final Iterable<CloudNote> notes;
+  final Function(CloudNote) onDeleteNote;
 
   const NotesListView({
     super.key,
@@ -23,8 +23,11 @@ class NotesListView extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    // Convert Iterable to List for easier handling
+    final notesList = notes.toList();
+    
     // If filtered list is empty, display "No notes yet" in Center widget
-    if (notes.isEmpty) {
+    if (notesList.isEmpty) {
       return const Center(
         child: Text('No notes yet'),
       );
@@ -33,9 +36,9 @@ class NotesListView extends StatelessWidget {
     // Display notes using ListView.builder
     return ListView.builder(
       padding: const EdgeInsets.all(16),
-      itemCount: notes.length,
+      itemCount: notesList.length,
       itemBuilder: (context, index) {
-        final note = notes[index];
+        final note = notesList[index];
         
         // Each note displayed using ListTile
         return ListTile(

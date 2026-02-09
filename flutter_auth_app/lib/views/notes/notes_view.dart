@@ -1,10 +1,12 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:uuid/uuid.dart';
-import '../../services/notes_service.dart';
-import '../../services/auth/firebase_auth_user.dart';
-import '../../models/note.dart';
-import '../../models/database_user.dart';
+// import 'package:uuid/uuid.dart'; // Commented out - no longer needed for local DB
+import '../../services/cloud/firebase_cloud_storage.dart';
+import '../../services/cloud/cloud_note.dart';
+// import '../../services/notes_service.dart'; // Commented out - migrated to Firebase
+// import '../../services/auth/firebase_auth_user.dart'; // Commented out - using Firebase user directly
+// import '../../models/note.dart'; // Commented out - migrated to CloudNote
+// import '../../models/database_user.dart'; // Commented out - no longer needed
 import '../../constants/routes.dart';
 import 'notes_list_view.dart';
 
@@ -16,63 +18,46 @@ class NotesView extends StatefulWidget {
 }
 
 class _NotesViewState extends State<NotesView> {
-  final NotesService _notesService = NotesService();
+  final FirebaseCloudStorage _cloudStorage = FirebaseCloudStorage();
   final TextEditingController _noteController = TextEditingController();
-  
-  // Future for user creation - initialized in initState
-  late Future<DatabaseUser> _userFuture;
-
-  @override
-  void initState() {
-    super.initState();
-    
-    // Initialize user future using getOrCreateUser(email)
-    // This will also ensure database is open via ensureDbIsOpen() inside getOrCreateUser
-    final firebaseUser = FirebaseAuth.instance.currentUser;
-    if (firebaseUser?.email == null) {
-      _userFuture = Future.error('User not logged in');
-    } else {
-      final authUser = FirebaseAuthUser(firebaseUser!);
-      // Open database and get/create user in one future
-      _userFuture = _initializeUser(authUser.email);
-    }
-  }
-  
-  /// Initialize database and get/create user
-  Future<DatabaseUser> _initializeUser(String email) async {
-    // Open database in initState
-    await _notesService.ensureDbIsOpen();
-    
-    // Get or create user (this will also cache notes and set current user)
-    final user = await _notesService.getOrCreateUser(email);
-    
-    // Ensure notes are loaded and stream is ready
-    // The getOrCreateUser already calls _cacheNotesForUser which pushes to stream
-    
-    return user;
-  }
 
   @override
   void dispose() {
-    // Close database in dispose as per requirements
-    // Note: This closes the database connection but keeps the stream controller open.
-    // The database will be automatically reopened on next access via ensureDbIsOpen() if needed.
-    _notesService.closeDatabase();
-    _notesService.clearCurrentUser(); // Clear current user on dispose
     _noteController.dispose();
     super.dispose();
   }
 
-  Future<void> _addNote(int userId) async {
+  /// Get current Firebase user ID
+  String? get _currentUserId {
+    return FirebaseAuth.instance.currentUser?.uid;
+  }
+
+  Future<void> _addNote() async {
     if (_noteController.text.trim().isEmpty) return;
+    
+    final userId = _currentUserId;
+    if (userId == null) {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('User not logged in'),
+            backgroundColor: Colors.red,
+          ),
+        );
+      }
+      return;
+    }
 
     try {
-      final noteId = const Uuid().v4();
-      await _notesService.createNote(
-        noteId: noteId,
-        userId: userId,
+      // Create new note in Firestore
+      final newNote = await _cloudStorage.createNewNote(ownerUserId: userId);
+      
+      // Update the note with the text
+      await _cloudStorage.updateNote(
+        documentId: newNote.documentId,
         text: _noteController.text.trim(),
       );
+      
       _noteController.clear();
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -96,10 +81,10 @@ class _NotesViewState extends State<NotesView> {
   }
 
   /// Handle note deletion
-  /// Connects with NoteService.deleteNote() which deletes from SQLite and updates stream
-  Future<void> _handleDeleteNote(Note note) async {
+  /// Uses FirebaseCloudStorage.deleteNote() to delete from Firestore
+  Future<void> _handleDeleteNote(CloudNote note) async {
     try {
-      await _notesService.deleteNote(note.id);
+      await _cloudStorage.deleteNote(documentId: note.documentId);
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           const SnackBar(
@@ -123,6 +108,23 @@ class _NotesViewState extends State<NotesView> {
 
   @override
   Widget build(BuildContext context) {
+    final userId = _currentUserId;
+    
+    // If user is not logged in, show error
+    if (userId == null) {
+      return Scaffold(
+        appBar: AppBar(
+          title: const Text('Your Notes'),
+          backgroundColor: Colors.blue[600],
+          foregroundColor: Colors.white,
+          elevation: 0,
+        ),
+        body: const Center(
+          child: Text('User not logged in'),
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         title: const Text('Your Notes'),
@@ -163,43 +165,25 @@ class _NotesViewState extends State<NotesView> {
                       ),
                     ),
                     maxLines: 3,
-                    onSubmitted: (_) {
-                      // Will be handled by FutureBuilder
-                    },
+                    onSubmitted: (_) => _addNote(),
                   ),
                 ),
                 const SizedBox(width: 8),
-                // Button will be enabled in FutureBuilder
-                FutureBuilder<DatabaseUser>(
-                  future: _userFuture,
-                  builder: (context, userSnapshot) {
-                    if (userSnapshot.hasData) {
-                      return FloatingActionButton(
-                        onPressed: () => _addNote(userSnapshot.data!.id),
-                        backgroundColor: Colors.blue[600],
-                        child: const Icon(Icons.add, color: Colors.white),
-                      );
-                    }
-                    return const SizedBox.shrink();
-                  },
+                FloatingActionButton(
+                  onPressed: _addNote,
+                  backgroundColor: Colors.blue[600],
+                  child: const Icon(Icons.add, color: Colors.white),
                 ),
               ],
             ),
           ),
-          // Notes List - Use FutureBuilder to wait for user creation
+          // Notes List - Use StreamBuilder to listen to Firestore stream
           Expanded(
-            child: FutureBuilder<DatabaseUser>(
-              future: _userFuture,
-              builder: (context, userSnapshot) {
-                // Loading state while waiting for user
-                if (userSnapshot.connectionState == ConnectionState.waiting) {
-                  return const Center(
-                    child: CircularProgressIndicator(),
-                  );
-                }
-
+            child: StreamBuilder<Iterable<CloudNote>>(
+              stream: _cloudStorage.allNotes(ownerUserId: userId),
+              builder: (context, notesSnapshot) {
                 // Error state
-                if (userSnapshot.hasError) {
+                if (notesSnapshot.hasError) {
                   return Center(
                     child: Column(
                       mainAxisAlignment: MainAxisAlignment.center,
@@ -207,16 +191,12 @@ class _NotesViewState extends State<NotesView> {
                         const Icon(Icons.error_outline,
                             size: 64, color: Colors.red),
                         const SizedBox(height: 16),
-                        Text('Error: ${userSnapshot.error}'),
+                        Text('Error: ${notesSnapshot.error}'),
                         const SizedBox(height: 16),
                         ElevatedButton(
                           onPressed: () {
                             setState(() {
-                              final firebaseUser = FirebaseAuth.instance.currentUser;
-                              if (firebaseUser?.email != null) {
-                                final authUser = FirebaseAuthUser(firebaseUser!);
-                                _userFuture = _notesService.getOrCreateUser(authUser.email);
-                              }
+                              // Stream will automatically retry
                             });
                           },
                           child: const Text('Retry'),
@@ -226,64 +206,23 @@ class _NotesViewState extends State<NotesView> {
                   );
                 }
 
-                // User loaded - now use StreamBuilder to listen to user-specific notes stream
-                if (userSnapshot.hasData) {
-                  return StreamBuilder<List<Note>>(
-                    stream: _notesService.allNotes,
-                    builder: (context, notesSnapshot) {
-                      // Error state
-                      if (notesSnapshot.hasError) {
-                        return Center(
-                          child: Column(
-                            mainAxisAlignment: MainAxisAlignment.center,
-                            children: [
-                              const Icon(Icons.error_outline,
-                                  size: 64, color: Colors.red),
-                              const SizedBox(height: 16),
-                              Text('Error: ${notesSnapshot.error}'),
-                              const SizedBox(height: 16),
-                              ElevatedButton(
-                                onPressed: () {
-                                  // Retry by re-initializing
-                                  setState(() {
-                                    final firebaseUser = FirebaseAuth.instance.currentUser;
-                                    if (firebaseUser?.email != null) {
-                                      final authUser = FirebaseAuthUser(firebaseUser!);
-                                      _userFuture = _initializeUser(authUser.email);
-                                    }
-                                  });
-                                },
-                                child: const Text('Retry'),
-                              ),
-                            ],
-                          ),
-                        );
-                      }
-
-                      // Refactor: Use snapshot.hasData instead of connectionState checks
-                      // The stream already returns user-specific notes, so no need to filter again
-                      if (notesSnapshot.hasData) {
-                        // Get notes from snapshot.data (already filtered by user)
-                        final userNotes = notesSnapshot.data!
-                            .where((note) => note.text.trim().isNotEmpty)
-                            .toList();
-
-                        // Use NotesListView widget
-                        return NotesListView(
-                          notes: userNotes,
-                          onDeleteNote: _handleDeleteNote,
-                        );
-                      }
-
-                      // Loading state - only show if we don't have data yet
-                      return const Center(child: CircularProgressIndicator());
-                    },
-                  );
+                // Loading state - show while waiting for first data
+                if (notesSnapshot.connectionState == ConnectionState.waiting &&
+                    !notesSnapshot.hasData) {
+                  return const Center(child: CircularProgressIndicator());
                 }
 
-                // Fallback (should not reach here)
-                return const Center(
-                  child: Text('Unexpected state'),
+                // Get notes from snapshot (already filtered by ownerUserId in Firestore)
+                final notes = notesSnapshot.data ?? <CloudNote>[];
+                
+                // Filter out empty notes (keep as Iterable, not List)
+                final filteredNotes = notes
+                    .where((note) => note.text.trim().isNotEmpty);
+
+                // Use NotesListView widget
+                return NotesListView(
+                  notes: filteredNotes,
+                  onDeleteNote: _handleDeleteNote,
                 );
               },
             ),

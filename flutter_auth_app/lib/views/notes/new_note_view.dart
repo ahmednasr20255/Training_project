@@ -1,9 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-import 'package:uuid/uuid.dart';
-import '../../services/notes_service.dart';
-import '../../services/auth/firebase_auth_user.dart';
-import '../../models/note.dart';
+// import 'package:uuid/uuid.dart'; // Commented out - no longer needed for local DB
+import '../../services/cloud/firebase_cloud_storage.dart';
+// import '../../services/notes_service.dart'; // Commented out - migrated to Firebase
+// import '../../services/auth/firebase_auth_user.dart'; // Commented out - using Firebase user directly
+import '../../services/cloud/cloud_note.dart';
+// import '../../models/note.dart'; // Commented out - migrated to CloudNote
 
 class NewNoteView extends StatefulWidget {
   const NewNoteView({super.key});
@@ -13,17 +15,14 @@ class NewNoteView extends StatefulWidget {
 }
 
 class _NewNoteViewState extends State<NewNoteView> {
-  Note? _note;
-  late NotesService _notesService;
+  CloudNote? _note;
+  final FirebaseCloudStorage _cloudStorage = FirebaseCloudStorage();
   late TextEditingController _textController;
   bool _hasReadArguments = false;
 
   @override
   void initState() {
     super.initState();
-    
-    // Initialize NotesService
-    _notesService = NotesService();
     
     // Initialize TextEditingController
     _textController = TextEditingController();
@@ -36,13 +35,13 @@ class _NewNoteViewState extends State<NewNoteView> {
   void didChangeDependencies() {
     super.didChangeDependencies();
     
-    // Read incoming Note argument from ModalRoute settings
+    // Read incoming CloudNote argument from ModalRoute settings
     // This must be done in didChangeDependencies, not initState
     if (!_hasReadArguments) {
       final route = ModalRoute.of(context);
       if (route != null) {
         final arguments = route.settings.arguments;
-        if (arguments is Note) {
+        if (arguments is CloudNote) {
           // If a note is passed, load its text into TextEditingController
           _note = arguments;
           _textController.text = _note!.text;
@@ -68,40 +67,27 @@ class _NewNoteViewState extends State<NewNoteView> {
 
   /// Create a new note or return existing note
   /// 
-  /// If note is passed as argument, validates ownership before returning
-  /// If no note is passed, creates new note linked to logged-in user
-  Future<Note> createNewNote() async {
-    // If _note exists (passed as argument), validate ownership
+  /// If note is passed as argument, returns it directly (ownership validated by Firestore)
+  /// If no note is passed, creates new note linked to logged-in Firebase user
+  Future<CloudNote> createOrGetExistingNote() async {
+    // If _note exists (passed as argument), return it
+    // Firestore security rules will handle ownership validation
     if (_note != null) {
-      // Verify the note belongs to current user by fetching it from database
-      // This prevents cross-user note access
-      final verifiedNote = await _notesService.getNote(_note!.id);
-      if (verifiedNote == null) {
-        throw Exception('Note not found or access denied');
-      }
-      _note = verifiedNote;
       return _note!;
     }
 
-    // If no note is passed, create new note as before
-    // Get current authenticated user
+    // If no note is passed, create new note
+    // Get current authenticated Firebase user
     final firebaseUser = FirebaseAuth.instance.currentUser;
-    if (firebaseUser?.email == null) {
+    if (firebaseUser == null) {
       throw Exception('User not logged in');
     }
 
-    final authUser = FirebaseAuthUser(firebaseUser!);
+    // Use Firebase user ID directly (no local user creation needed)
+    final ownerUserId = firebaseUser.uid;
     
-    // Get or create user in database
-    final dbUser = await _notesService.getOrCreateUser(authUser.email);
-    
-    // Create new note using NotesService (linked to logged-in user)
-    final noteId = const Uuid().v4();
-    final newNote = await _notesService.createNote(
-      noteId: noteId,
-      userId: dbUser.id,
-      text: '', // Start with empty text
-    );
+    // Create new note using FirebaseCloudStorage
+    final newNote = await _cloudStorage.createNewNote(ownerUserId: ownerUserId);
     
     // Assign to _note
     _note = newNote;
@@ -113,7 +99,7 @@ class _NewNoteViewState extends State<NewNoteView> {
   Future<void> deleteNoteIfTextIsEmpty() async {
     if (_textController.text.trim().isEmpty && _note != null) {
       try {
-        await _notesService.deleteNote(_note!.id);
+        await _cloudStorage.deleteNote(documentId: _note!.documentId);
         _note = null;
       } catch (e) {
         // Handle error silently or show snackbar
@@ -130,13 +116,13 @@ class _NewNoteViewState extends State<NewNoteView> {
   }
 
   /// Save note if text is not empty
-  /// Ensures editing an existing note updates the database and stream
+  /// Ensures editing an existing note updates Firestore
   Future<void> _saveNoteIfTextNotEmpty() async {
     if (_textController.text.trim().isNotEmpty && _note != null) {
       try {
-        // Update note in database - this will automatically update the stream
-        await _notesService.updateNote(
-          noteId: _note!.id,
+        // Update note in Firestore
+        await _cloudStorage.updateNote(
+          documentId: _note!.documentId,
           text: _textController.text.trim(),
         );
       } catch (e) {
@@ -178,8 +164,8 @@ class _NewNoteViewState extends State<NewNoteView> {
         backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
       ),
-      body: FutureBuilder<Note>(
-        future: createNewNote(),
+      body: FutureBuilder<CloudNote>(
+        future: createOrGetExistingNote(),
         builder: (context, snapshot) {
           // Loading state
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -202,7 +188,7 @@ class _NewNoteViewState extends State<NewNoteView> {
                     onPressed: () {
                       setState(() {
                         // Retry by resetting _note (only if it wasn't passed as argument)
-                        if (ModalRoute.of(context)?.settings.arguments is! Note) {
+                        if (ModalRoute.of(context)?.settings.arguments is! CloudNote) {
                           _note = null;
                         }
                       });
