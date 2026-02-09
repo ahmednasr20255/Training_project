@@ -184,24 +184,60 @@ class _NotesViewState extends State<NotesView> {
               builder: (context, notesSnapshot) {
                 // Error state
                 if (notesSnapshot.hasError) {
+                  final error = notesSnapshot.error.toString();
+                  final isPermissionDenied = error.contains('PERMISSION_DENIED') ||
+                      error.contains('API has not been used') ||
+                      error.contains('it is disabled');
+                  
                   return Center(
-                    child: Column(
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        const Icon(Icons.error_outline,
-                            size: 64, color: Colors.red),
-                        const SizedBox(height: 16),
-                        Text('Error: ${notesSnapshot.error}'),
-                        const SizedBox(height: 16),
-                        ElevatedButton(
-                          onPressed: () {
-                            setState(() {
-                              // Stream will automatically retry
-                            });
-                          },
-                          child: const Text('Retry'),
-                        ),
-                      ],
+                    child: Padding(
+                      padding: const EdgeInsets.all(24.0),
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          const Icon(Icons.error_outline,
+                              size: 64, color: Colors.red),
+                          const SizedBox(height: 16),
+                          Text(
+                            isPermissionDenied
+                                ? 'Cloud Firestore API غير مفعّل'
+                                : 'حدث خطأ في الاتصال',
+                            style: const TextStyle(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                            ),
+                            textAlign: TextAlign.center,
+                          ),
+                          const SizedBox(height: 8),
+                          if (isPermissionDenied) ...[
+                            const Text(
+                              'يرجى تفعيل Cloud Firestore API في Firebase Console',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 14),
+                            ),
+                            const SizedBox(height: 8),
+                            const Text(
+                              'افتح: Firebase Console → Firestore Database → Create database',
+                              textAlign: TextAlign.center,
+                              style: TextStyle(fontSize: 12, color: Colors.grey),
+                            ),
+                          ] else
+                            Text(
+                              'Error: $error',
+                              textAlign: TextAlign.center,
+                              style: const TextStyle(fontSize: 12),
+                            ),
+                          const SizedBox(height: 16),
+                          ElevatedButton(
+                            onPressed: () {
+                              setState(() {
+                                // Stream will automatically retry
+                              });
+                            },
+                            child: const Text('إعادة المحاولة'),
+                          ),
+                        ],
+                      ),
                     ),
                   );
                 }

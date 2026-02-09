@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import 'package:share_plus/share_plus.dart';
 // import 'package:uuid/uuid.dart'; // Commented out - no longer needed for local DB
 import '../../services/cloud/firebase_cloud_storage.dart';
 // import '../../services/notes_service.dart'; // Commented out - migrated to Firebase
 // import '../../services/auth/firebase_auth_user.dart'; // Commented out - using Firebase user directly
 import '../../services/cloud/cloud_note.dart';
 // import '../../models/note.dart'; // Commented out - migrated to CloudNote
+import '../../utilities/dialogs/cannot_share_empty_note_dialog.dart';
 
 class NewNoteView extends StatefulWidget {
   const NewNoteView({super.key});
@@ -19,6 +21,7 @@ class _NewNoteViewState extends State<NewNoteView> {
   final FirebaseCloudStorage _cloudStorage = FirebaseCloudStorage();
   late TextEditingController _textController;
   bool _hasReadArguments = false;
+  Future<CloudNote>? _noteFuture;
 
   @override
   void initState() {
@@ -45,8 +48,15 @@ class _NewNoteViewState extends State<NewNoteView> {
           // If a note is passed, load its text into TextEditingController
           _note = arguments;
           _textController.text = _note!.text;
-          // Do not create a new note
+          // Set future to return the existing note immediately
+          _noteFuture = Future.value(_note!);
+        } else {
+          // No note passed, create a new one
+          _noteFuture = createOrGetExistingNote();
         }
+      } else {
+        // No route, create a new note
+        _noteFuture = createOrGetExistingNote();
       }
       _hasReadArguments = true;
     }
@@ -139,6 +149,22 @@ class _NewNoteViewState extends State<NewNoteView> {
     }
   }
 
+  /// Share the current note
+  /// 
+  /// Checks if note exists and has text before sharing
+  /// Shows dialog if note is empty
+  Future<void> _shareNote() async {
+    // Check if note exists and has text
+    if (_note == null || _textController.text.trim().isEmpty) {
+      // Show dialog informing user that empty notes cannot be shared
+      await showCannotShareEmptyNoteDialog(context: context);
+      return;
+    }
+
+    // Share the note text
+    await Share.share(_textController.text.trim());
+  }
+
   @override
   void dispose() {
     // Remove listener before disposing
@@ -163,9 +189,16 @@ class _NewNoteViewState extends State<NewNoteView> {
         title: const Text('New Note'),
         backgroundColor: Colors.blue[600],
         foregroundColor: Colors.white,
+        actions: [
+          IconButton(
+            icon: const Icon(Icons.share),
+            onPressed: _shareNote,
+            tooltip: 'Share note',
+          ),
+        ],
       ),
       body: FutureBuilder<CloudNote>(
-        future: createOrGetExistingNote(),
+        future: _noteFuture ?? Future.error('Note future not initialized'),
         builder: (context, snapshot) {
           // Loading state
           if (snapshot.connectionState == ConnectionState.waiting) {
@@ -176,26 +209,64 @@ class _NewNoteViewState extends State<NewNoteView> {
 
           // Error state
           if (snapshot.hasError) {
+            final error = snapshot.error.toString();
+            final isPermissionDenied = error.contains('PERMISSION_DENIED') ||
+                error.contains('API has not been used') ||
+                error.contains('it is disabled');
+            
             return Center(
-              child: Column(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  const Icon(Icons.error_outline, size: 64, color: Colors.red),
-                  const SizedBox(height: 16),
-                  Text('Error: ${snapshot.error}'),
-                  const SizedBox(height: 16),
-                  ElevatedButton(
-                    onPressed: () {
-                      setState(() {
-                        // Retry by resetting _note (only if it wasn't passed as argument)
-                        if (ModalRoute.of(context)?.settings.arguments is! CloudNote) {
-                          _note = null;
-                        }
-                      });
-                    },
-                    child: const Text('Retry'),
-                  ),
-                ],
+              child: Padding(
+                padding: const EdgeInsets.all(24.0),
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const Icon(Icons.error_outline, size: 64, color: Colors.red),
+                    const SizedBox(height: 16),
+                    Text(
+                      isPermissionDenied
+                          ? 'Cloud Firestore API غير مفعّل'
+                          : 'حدث خطأ في إنشاء الملاحظة',
+                      style: const TextStyle(
+                        fontSize: 18,
+                        fontWeight: FontWeight.bold,
+                      ),
+                      textAlign: TextAlign.center,
+                    ),
+                    const SizedBox(height: 8),
+                    if (isPermissionDenied) ...[
+                      const Text(
+                        'يرجى تفعيل Cloud Firestore API في Firebase Console',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 14),
+                      ),
+                      const SizedBox(height: 8),
+                      const Text(
+                        'افتح: Firebase Console → Firestore Database → Create database',
+                        textAlign: TextAlign.center,
+                        style: TextStyle(fontSize: 12, color: Colors.grey),
+                      ),
+                    ] else
+                      Text(
+                        'Error: $error',
+                        textAlign: TextAlign.center,
+                        style: const TextStyle(fontSize: 12),
+                      ),
+                    const SizedBox(height: 16),
+                    ElevatedButton(
+                      onPressed: () {
+                        setState(() {
+                          // Retry by resetting _note (only if it wasn't passed as argument)
+                          if (ModalRoute.of(context)?.settings.arguments is! CloudNote) {
+                            _note = null;
+                            _hasReadArguments = false;
+                            _noteFuture = createOrGetExistingNote();
+                          }
+                        });
+                      },
+                      child: const Text('إعادة المحاولة'),
+                    ),
+                  ],
+                ),
               ),
             );
           }
