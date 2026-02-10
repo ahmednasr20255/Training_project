@@ -4,6 +4,7 @@ import 'package:firebase_auth/firebase_auth.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
+import '../../utilities/dialogs/auth_error_dialog.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -70,24 +71,10 @@ class RegisterViewState extends State<RegisterView> {
 
         // Handle error state
         if (state is AuthStateLoggedOut && state.exception != null) {
-          String errorMessage = 'An error occurred during registration';
-          
-          // Parse Firebase error messages
-          final exception = state.exception!;
-          if (exception.contains('weak-password')) {
-            errorMessage = 'Password is too weak';
-          } else if (exception.contains('email-already-in-use')) {
-            errorMessage = 'Email is already in use';
-          } else if (exception.contains('invalid-email')) {
-            errorMessage = 'Invalid email address';
-          }
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
+          showAuthErrorDialog(
+            context: context,
+            exception: state.exception!,
+            dialogTitle: 'Registration Failed',
           );
         }
       },

@@ -57,8 +57,6 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEventLogin event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthStateLoading());
-    
     try {
       await _authProvider.login(
         email: event.email,
@@ -68,9 +66,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       // State will be updated by authStateChanges stream
       // No need to emit here as the stream listener will handle it
     } on firebase_auth.FirebaseAuthException catch (e) {
-      emit(AuthStateLoggedOut(exception: e.message));
+      emit(AuthStateLoggedOut(exception: e));
     } catch (e) {
-      emit(AuthStateLoggedOut(exception: e.toString()));
+      emit(AuthStateLoggedOut(exception: e is Exception ? e : Exception(e.toString())));
     }
   }
 
@@ -83,7 +81,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       await _authProvider.logout();
       // State will be updated by authStateChanges stream
     } catch (e) {
-      emit(AuthStateLoggedOut(exception: e.toString()));
+      emit(AuthStateLoggedOut(exception: e is Exception ? e : Exception(e.toString())));
     }
   }
 
@@ -105,9 +103,9 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
       
       // State will be updated by authStateChanges stream
     } on firebase_auth.FirebaseAuthException catch (e) {
-      emit(AuthStateLoggedOut(exception: e.message));
+      emit(AuthStateLoggedOut(exception: e));
     } catch (e) {
-      emit(AuthStateLoggedOut(exception: e.toString()));
+      emit(AuthStateLoggedOut(exception: e is Exception ? e : Exception(e.toString())));
     }
   }
 

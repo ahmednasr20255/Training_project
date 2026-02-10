@@ -12,17 +12,15 @@ class AuthStateUninitialized extends AuthState {
 
 /// State when user is logged out (not authenticated)
 class AuthStateLoggedOut extends AuthState {
-  /// Whether the logout was due to an error
-  final bool isLoading;
-  final String? exception;
+  /// Optional exception that occurred during authentication
+  final Exception? exception;
 
   const AuthStateLoggedOut({
-    this.isLoading = false,
     this.exception,
   });
 
   @override
-  String toString() => 'AuthStateLoggedOut(isLoading: $isLoading, exception: $exception)';
+  String toString() => 'AuthStateLoggedOut(exception: $exception)';
 }
 
 /// State when user is logged in and email is verified

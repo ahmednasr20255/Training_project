@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'bloc/auth/auth_bloc.dart';
 import 'bloc/auth/auth_event.dart';
 import 'bloc/auth/auth_state.dart';
+import 'utilities/dialogs/auth_error_dialog.dart';
 import 'views/register_view.dart';
 
 class LoginPage extends StatefulWidget {
@@ -28,6 +29,11 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _login() async {
     if (_formKey.currentState!.validate()) {
+      // Set loading state when dispatching login event
+      setState(() {
+        _isLoading = true;
+      });
+      
       // Dispatch login event to AuthBloc
       context.read<AuthBloc>().add(
         AuthEventLogin(
@@ -42,50 +48,24 @@ class _LoginPageState extends State<LoginPage> {
   Widget build(BuildContext context) {
     return BlocListener<AuthBloc, AuthState>(
       listener: (context, state) {
-        // Handle loading state
-        if (state is AuthStateLoading) {
-          setState(() {
-            _isLoading = true;
-          });
-        } else {
+        // Handle error state - show error dialog for login failures
+        if (state is AuthStateLoggedOut && state.exception != null) {
+          // Reset loading state on error
           setState(() {
             _isLoading = false;
           });
-        }
-
-        // Handle error state
-        if (state is AuthStateLoggedOut && state.exception != null) {
-          String errorMessage = 'An error occurred during login';
           
-          // Parse Firebase error messages
-          final exception = state.exception!;
-          if (exception.contains('user-not-found')) {
-            errorMessage = 'User not found. Please register first';
-          } else if (exception.contains('wrong-password') || 
-                     exception.contains('invalid-credential')) {
-            errorMessage = 'Incorrect password';
-          } else if (exception.contains('invalid-email')) {
-            errorMessage = 'Invalid email address';
-          } else if (exception.contains('user-disabled')) {
-            errorMessage = 'This account has been disabled';
-          } else if (exception.contains('too-many-requests')) {
-            errorMessage = 'Too many attempts. Please try again later';
-          } else if (exception.contains('operation-not-allowed')) {
-            errorMessage = 'Email/Password is not enabled in Firebase Console';
-          } else if (exception.contains('network-request-failed')) {
-            errorMessage = 'Network error. Please check your internet connection';
-          } else {
-            errorMessage = 'Login failed. Please check your credentials and try again';
-          }
-
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text(errorMessage),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
-            ),
+          showAuthErrorDialog(
+            context: context,
+            exception: state.exception!,
           );
+        }
+        
+        // Reset loading state when logged in successfully
+        if (state is AuthStateLoggedIn) {
+          setState(() {
+            _isLoading = false;
+          });
         }
       },
       child: Scaffold(
