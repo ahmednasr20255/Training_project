@@ -1,19 +1,30 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'bloc/auth/auth_bloc.dart';
+import 'bloc/auth/auth_event.dart';
+import 'bloc/auth/auth_state.dart';
 import 'views/notes/notes_view.dart';
 
 class DashboardPage extends StatelessWidget {
   const DashboardPage({super.key});
 
   Future<void> _signOut(BuildContext context) async {
-    await FirebaseAuth.instance.signOut();
+    // Dispatch logout event to AuthBloc
+    context.read<AuthBloc>().add(const AuthEventLogout());
     // Navigation will be handled automatically by HomePage
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final userName = user?.displayName ?? 'User';
+    final authState = context.select<AuthBloc, AuthState>(
+      (bloc) => bloc.state,
+    );
+    
+    // Get user name from state
+    String userName = 'User';
+    if (authState is AuthStateLoggedIn) {
+      userName = authState.user.email.split('@').first;
+    }
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
@@ -227,22 +238,13 @@ class DashboardPage extends StatelessWidget {
                           ],
                         ),
                         const SizedBox(height: 24),
-                        if (user?.email != null)
+                        if (authState is AuthStateLoggedIn)
                           _buildInfoRow(
                             icon: Icons.email_outlined,
                             label: 'Email',
-                            value: user!.email!,
+                            value: authState.user.email,
                             color: Colors.blue,
                           ),
-                        if (user?.displayName != null) ...[
-                          const SizedBox(height: 16),
-                          _buildInfoRow(
-                            icon: Icons.person_outline,
-                            label: 'Name',
-                            value: user!.displayName!,
-                            color: Colors.green,
-                          ),
-                        ],
                       ],
                     ),
                   ),

@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
-import 'package:firebase_auth/firebase_auth.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import 'bloc/auth/auth_bloc.dart';
+import 'bloc/auth/auth_event.dart';
+import 'bloc/auth/auth_state.dart';
 import 'views/register_view.dart';
 
 class LoginPage extends StatefulWidget {
@@ -25,49 +28,56 @@ class _LoginPageState extends State<LoginPage> {
 
   Future<void> _login() async {
     if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isLoading = true;
-      });
-
-      try {
-        await FirebaseAuth.instance.signInWithEmailAndPassword(
+      // Dispatch login event to AuthBloc
+      context.read<AuthBloc>().add(
+        AuthEventLogin(
           email: _emailController.text.trim(),
           password: _passwordController.text,
-        );
+        ),
+      );
+    }
+  }
 
-        if (mounted) {
-          // Navigation will be handled by HomePage based on auth state
-          Navigator.pop(context);
-        }
-      } on FirebaseAuthException catch (e) {
-        String errorMessage = 'An error occurred during login';
-        
-        // Debug: Print error code and message for troubleshooting
-        debugPrint('Firebase Auth Error Code: ${e.code}');
-        debugPrint('Firebase Auth Error Message: ${e.message}');
-        
-        // Handle different error codes
-        if (e.code == 'user-not-found') {
-          errorMessage = 'User not found. Please register first';
-        } else if (e.code == 'wrong-password' || e.code == 'invalid-credential') {
-          // invalid-credential is used on Android when password is wrong
-          errorMessage = 'Incorrect password';
-        } else if (e.code == 'invalid-email') {
-          errorMessage = 'Invalid email address';
-        } else if (e.code == 'user-disabled') {
-          errorMessage = 'This account has been disabled';
-        } else if (e.code == 'too-many-requests') {
-          errorMessage = 'Too many attempts. Please try again later';
-        } else if (e.code == 'operation-not-allowed') {
-          errorMessage = 'Email/Password is not enabled in Firebase Console';
-        } else if (e.code == 'network-request-failed') {
-          errorMessage = 'Network error. Please check your internet connection';
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        // Handle loading state
+        if (state is AuthStateLoading) {
+          setState(() {
+            _isLoading = true;
+          });
         } else {
-          // For unknown errors, show user-friendly message
-          errorMessage = 'Login failed. Please check your credentials and try again';
+          setState(() {
+            _isLoading = false;
+          });
         }
 
-        if (mounted) {
+        // Handle error state
+        if (state is AuthStateLoggedOut && state.exception != null) {
+          String errorMessage = 'An error occurred during login';
+          
+          // Parse Firebase error messages
+          final exception = state.exception!;
+          if (exception.contains('user-not-found')) {
+            errorMessage = 'User not found. Please register first';
+          } else if (exception.contains('wrong-password') || 
+                     exception.contains('invalid-credential')) {
+            errorMessage = 'Incorrect password';
+          } else if (exception.contains('invalid-email')) {
+            errorMessage = 'Invalid email address';
+          } else if (exception.contains('user-disabled')) {
+            errorMessage = 'This account has been disabled';
+          } else if (exception.contains('too-many-requests')) {
+            errorMessage = 'Too many attempts. Please try again later';
+          } else if (exception.contains('operation-not-allowed')) {
+            errorMessage = 'Email/Password is not enabled in Firebase Console';
+          } else if (exception.contains('network-request-failed')) {
+            errorMessage = 'Network error. Please check your internet connection';
+          } else {
+            errorMessage = 'Login failed. Please check your credentials and try again';
+          }
+
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(errorMessage),
@@ -77,30 +87,8 @@ class _LoginPageState extends State<LoginPage> {
             ),
           );
         }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('An error occurred: $e'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-              duration: const Duration(seconds: 4),
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+      },
+      child: Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
@@ -365,6 +353,7 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

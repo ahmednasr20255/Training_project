@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../bloc/auth/auth_bloc.dart';
+import '../../bloc/auth/auth_event.dart';
+import '../../bloc/auth/auth_state.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -26,40 +30,58 @@ class RegisterViewState extends State<RegisterView> {
 
   Future<void> _register() async {
     if (_formKey.currentState!.validate()) {
-      setState(() {
-        _isLoading = true;
-      });
-
-      try {
-        UserCredential userCredential =
-            await FirebaseAuth.instance.createUserWithEmailAndPassword(
+      // Dispatch register event to AuthBloc
+      context.read<AuthBloc>().add(
+        AuthEventRegister(
           email: _emailController.text.trim(),
           password: _passwordController.text,
-        );
+        ),
+      );
 
-        // Update user name
-        await userCredential.user?.updateDisplayName(_nameController.text.trim());
-        // Reload user data to get updated name
-        await userCredential.user?.reload();
-
-        // Send email verification
-        await userCredential.user?.sendEmailVerification();
-
-        if (mounted) {
-          // Navigate will be handled by HomePage based on auth state
-          Navigator.pop(context);
+      // Update user name after registration (handled separately as it's UI-specific)
+      // This will be done after the user is created
+      try {
+        final user = FirebaseAuth.instance.currentUser;
+        if (user != null) {
+          await user.updateDisplayName(_nameController.text.trim());
+          await user.reload();
         }
-      } on FirebaseAuthException catch (e) {
-        String errorMessage = 'An error occurred during registration';
-        if (e.code == 'weak-password') {
-          errorMessage = 'Password is too weak';
-        } else if (e.code == 'email-already-in-use') {
-          errorMessage = 'Email is already in use';
-        } else if (e.code == 'invalid-email') {
-          errorMessage = 'Invalid email address';
+      } catch (e) {
+        // Name update is not critical, continue even if it fails
+        debugPrint('Failed to update display name: $e');
+      }
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        // Handle loading state
+        if (state is AuthStateRegistering) {
+          setState(() {
+            _isLoading = true;
+          });
+        } else {
+          setState(() {
+            _isLoading = false;
+          });
         }
 
-        if (mounted) {
+        // Handle error state
+        if (state is AuthStateLoggedOut && state.exception != null) {
+          String errorMessage = 'An error occurred during registration';
+          
+          // Parse Firebase error messages
+          final exception = state.exception!;
+          if (exception.contains('weak-password')) {
+            errorMessage = 'Password is too weak';
+          } else if (exception.contains('email-already-in-use')) {
+            errorMessage = 'Email is already in use';
+          } else if (exception.contains('invalid-email')) {
+            errorMessage = 'Invalid email address';
+          }
+
           ScaffoldMessenger.of(context).showSnackBar(
             SnackBar(
               content: Text(errorMessage),
@@ -68,29 +90,8 @@ class RegisterViewState extends State<RegisterView> {
             ),
           );
         }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('An error occurred: $e'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-      }
-    }
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    return Scaffold(
+      },
+      child: Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
@@ -392,6 +393,7 @@ class RegisterViewState extends State<RegisterView> {
             ),
           ),
         ),
+      ),
       ),
     );
   }

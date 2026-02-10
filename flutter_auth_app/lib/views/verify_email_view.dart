@@ -1,5 +1,10 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
+import '../../bloc/auth/auth_bloc.dart';
+import '../../bloc/auth/auth_event.dart';
+import '../../bloc/auth/auth_state.dart';
+import '../../bloc/auth/auth_provider.dart';
 
 class VerifyEmailView extends StatefulWidget {
   const VerifyEmailView({super.key});
@@ -55,34 +60,48 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
   }
 
   Future<void> _checkEmailVerification() async {
+    // Reload user and reinitialize auth state
+    final authProvider = FirebaseAuthProvider();
+    await authProvider.reload();
+    
+    if (!mounted) return;
+    
+    context.read<AuthBloc>().add(const AuthEventInitialize());
+    
+    // Check if email is verified
     final user = FirebaseAuth.instance.currentUser;
-    if (user != null) {
-      await user.reload();
-      final updatedUser = FirebaseAuth.instance.currentUser;
-      
-      if (updatedUser != null && updatedUser.emailVerified) {
-        if (mounted) {
-          // Navigation will be handled by HomePage
-          Navigator.pop(context);
-        }
-      } else {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Email not verified yet. Please check your inbox.'),
-              backgroundColor: Colors.orange,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
+    if (user != null && user.emailVerified) {
+      if (mounted) {
+        // Navigation will be handled by HomePage
+        Navigator.pop(context);
+      }
+    } else {
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          const SnackBar(
+            content: Text('Email not verified yet. Please check your inbox.'),
+            backgroundColor: Colors.orange,
+            behavior: SnackBarBehavior.floating,
+          ),
+        );
       }
     }
   }
 
   @override
   Widget build(BuildContext context) {
-    final user = FirebaseAuth.instance.currentUser;
-    final email = user?.email ?? 'your email';
+    final authState = context.select<AuthBloc, AuthState>(
+      (bloc) => bloc.state,
+    );
+    
+    String email = 'your email';
+    if (authState is AuthStateNeedsVerification) {
+      email = authState.user.email;
+    } else {
+      // Fallback to Firebase
+      final user = FirebaseAuth.instance.currentUser;
+      email = user?.email ?? 'your email';
+    }
 
     return Scaffold(
       backgroundColor: Colors.grey[50],
