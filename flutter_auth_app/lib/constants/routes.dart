@@ -4,4 +4,7 @@ class Routes {
   
   /// Route for creating a new note
   static const String newNoteRoute = '/notes/new-note';
+  
+  /// Route for BLoC counter example (learning example)
+  static const String counterRoute = '/counter';
 }
