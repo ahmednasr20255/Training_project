@@ -8,10 +8,13 @@ import 'bloc/auth/auth_state.dart';
 import 'bloc/auth/auth_provider.dart';
 import 'constants/routes.dart';
 import 'login_page.dart';
+import 'views/register_view.dart';
 import 'views/verify_email_view.dart';
 import 'dashboard_page.dart';
 import 'views/notes/new_note_view.dart';
 import 'views/counter/counter_view.dart';
+import 'utilities/dialogs/loading_dialog.dart';
+import 'utilities/dialogs/auth_error_dialog.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -30,9 +33,11 @@ class MyApp extends StatelessWidget {
             ..add(const AuthEventInitialize()),
       child: MaterialApp(
         title: 'Flutter Auth App',
+        debugShowCheckedModeBanner: false,
         theme: ThemeData(
           colorScheme: ColorScheme.fromSeed(seedColor: Colors.blue),
           useMaterial3: true,
+          scaffoldBackgroundColor: Colors.white,
         ),
         home: const HomePage(),
         routes: {
@@ -50,40 +55,110 @@ class HomePage extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return BlocBuilder<AuthBloc, AuthState>(
-      builder: (context, state) {
-        // Loading state
-        if (state is AuthStateUninitialized || state is AuthStateLoading) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
+    return BlocListener<AuthBloc, AuthState>(
+      listener: (context, state) {
+        // Use microtask to defer dialog operations until after current build cycle
+        Future.microtask(() {
+          if (!context.mounted) return;
 
-        // User not logged in
-        if (state is AuthStateLoggedOut) {
-          return const LoginPage();
-        }
+          // Handle loading dialog (only for non-uninitialized states)
+          // Uninitialized state shows its own loading UI
+          if (state.isLoading &&
+              state.loadingText != null &&
+              state is! AuthStateUninitialized) {
+            // Check if dialog is already showing
+            final navigator = Navigator.of(context, rootNavigator: true);
+            if (!navigator.canPop()) {
+              LoadingDialog.show(context: context, text: state.loadingText!);
+            }
+          } else if (!state.isLoading && state is! AuthStateUninitialized) {
+            // Only hide if not uninitialized state
+            LoadingDialog.hide(context);
+          }
 
-        // User logged in but email not verified
-        if (state is AuthStateNeedsVerification) {
-          return const VerifyEmailView();
-        }
+          // Handle error dialogs
+          if (state is AuthStateLoggedOut && state.exception != null) {
+            if (!context.mounted) return;
 
-        // User logged in and email verified
-        if (state is AuthStateLoggedIn) {
-          return const DashboardPage();
-        }
+            // Hide loading dialog first if showing
+            LoadingDialog.hide(context);
 
-        // Registering state - show loading
-        if (state is AuthStateRegistering) {
-          return const Scaffold(
-            body: Center(child: CircularProgressIndicator()),
-          );
-        }
+            // Determine dialog title based on context
+            String dialogTitle = 'Authentication Failed';
 
-        // Fallback
-        return const Scaffold(body: Center(child: Text('Unexpected state')));
+            showAuthErrorDialog(
+              context: context,
+              exception: state.exception!,
+              dialogTitle: dialogTitle,
+            );
+          }
+        });
       },
+      child: BlocBuilder<AuthBloc, AuthState>(
+        buildWhen: (previous, current) {
+          // Always rebuild to ensure UI is shown
+          return true;
+        },
+        builder: (context, state) {
+          // Loading state (uninitialized) - show loading indicator
+          if (state is AuthStateUninitialized) {
+            return Scaffold(
+              backgroundColor: Colors.white,
+              body: Center(
+                child: Column(
+                  mainAxisAlignment: MainAxisAlignment.center,
+                  children: [
+                    const CircularProgressIndicator(),
+                    const SizedBox(height: 16),
+                    Text(
+                      state.loadingText ?? 'Loading...',
+                      style: const TextStyle(color: Colors.grey, fontSize: 16),
+                    ),
+                  ],
+                ),
+              ),
+            );
+          }
+
+          // User should see registration view
+          if (state is AuthStateShouldRegister) {
+            return const RegisterView();
+          }
+
+          // User not logged in
+          if (state is AuthStateLoggedOut) {
+            return const LoginPage();
+          }
+
+          // User logged in but email not verified
+          if (state is AuthStateNeedsVerification) {
+            return const VerifyEmailView();
+          }
+
+          // User logged in and email verified
+          if (state is AuthStateLoggedIn) {
+            return const DashboardPage();
+          }
+
+          // Fallback - always show something
+          return Scaffold(
+            backgroundColor: Colors.white,
+            body: Center(
+              child: Column(
+                mainAxisAlignment: MainAxisAlignment.center,
+                children: [
+                  const CircularProgressIndicator(),
+                  const SizedBox(height: 16),
+                  Text(
+                    'Initializing...',
+                    style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                  ),
+                ],
+              ),
+            ),
+          );
+        },
+      ),
     );
   }
 }

@@ -23,6 +23,8 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     on<AuthEventLogin>(_onLogin);
     on<AuthEventLogout>(_onLogout);
     on<AuthEventRegister>(_onRegister);
+    on<AuthEventSendEmailVerification>(_onSendEmailVerification);
+    on<AuthEventShouldRegister>(_onShouldRegister);
 
     // Listen to auth state changes and reinitialize to update state
     _authStateSubscription = _authProvider.authStateChanges.listen((user) {
@@ -36,6 +38,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEventInitialize event,
     Emitter<AuthState> emit,
   ) async {
+    emit(const AuthStateUninitialized(isLoading: true, loadingText: 'Initializing...'));
     await _authProvider.initialize();
     final user = _authProvider.currentUser;
     
@@ -57,6 +60,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEventLogin event,
     Emitter<AuthState> emit,
   ) async {
+    emit(const AuthStateLoggedOut(isLoading: true, loadingText: 'Logging in...'));
     try {
       await _authProvider.login(
         email: event.email,
@@ -90,7 +94,7 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     AuthEventRegister event,
     Emitter<AuthState> emit,
   ) async {
-    emit(const AuthStateRegistering());
+    emit(const AuthStateLoggedOut(isLoading: true, loadingText: 'Registering...'));
     
     try {
       await _authProvider.register(
@@ -107,6 +111,40 @@ class AuthBloc extends Bloc<AuthEvent, AuthState> {
     } catch (e) {
       emit(AuthStateLoggedOut(exception: e is Exception ? e : Exception(e.toString())));
     }
+  }
+
+  /// Handles send email verification event
+  Future<void> _onSendEmailVerification(
+    AuthEventSendEmailVerification event,
+    Emitter<AuthState> emit,
+  ) async {
+    final currentState = state;
+    if (currentState is AuthStateNeedsVerification) {
+      emit(AuthStateNeedsVerification(
+        currentState.user,
+        isLoading: true,
+        loadingText: 'Sending verification email...',
+      ));
+      
+      try {
+        await _authProvider.sendEmailVerification();
+        // Reload user to get updated verification status
+        await _authProvider.reload();
+        // Reinitialize to check verification status
+        add(const AuthEventInitialize());
+      } catch (e) {
+        // Emit error state
+        emit(AuthStateLoggedOut(exception: e is Exception ? e : Exception(e.toString())));
+      }
+    }
+  }
+
+  /// Handles should register event - navigates to registration
+  void _onShouldRegister(
+    AuthEventShouldRegister event,
+    Emitter<AuthState> emit,
+  ) {
+    emit(const AuthStateShouldRegister());
   }
 
   @override

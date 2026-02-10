@@ -2,9 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'bloc/auth/auth_bloc.dart';
 import 'bloc/auth/auth_event.dart';
-import 'bloc/auth/auth_state.dart';
-import 'utilities/dialogs/auth_error_dialog.dart';
-import 'views/register_view.dart';
 
 class LoginPage extends StatefulWidget {
   const LoginPage({super.key});
@@ -17,7 +14,6 @@ class _LoginPageState extends State<LoginPage> {
   final _formKey = GlobalKey<FormState>();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _isLoading = false;
   bool _obscurePassword = true;
 
   @override
@@ -27,13 +23,8 @@ class _LoginPageState extends State<LoginPage> {
     super.dispose();
   }
 
-  Future<void> _login() async {
+  void _login() {
     if (_formKey.currentState!.validate()) {
-      // Set loading state when dispatching login event
-      setState(() {
-        _isLoading = true;
-      });
-      
       // Dispatch login event to AuthBloc
       context.read<AuthBloc>().add(
         AuthEventLogin(
@@ -44,31 +35,14 @@ class _LoginPageState extends State<LoginPage> {
     }
   }
 
+  void _navigateToRegister() {
+    // Dispatch event to show registration view
+    context.read<AuthBloc>().add(const AuthEventShouldRegister());
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
-      listener: (context, state) {
-        // Handle error state - show error dialog for login failures
-        if (state is AuthStateLoggedOut && state.exception != null) {
-          // Reset loading state on error
-          setState(() {
-            _isLoading = false;
-          });
-          
-          showAuthErrorDialog(
-            context: context,
-            exception: state.exception!,
-          );
-        }
-        
-        // Reset loading state when logged in successfully
-        if (state is AuthStateLoggedIn) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-      },
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
@@ -269,7 +243,7 @@ class _LoginPageState extends State<LoginPage> {
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: _isLoading ? null : _login,
+                      onPressed: _login,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
@@ -278,24 +252,15 @@ class _LoginPageState extends State<LoginPage> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text(
-                              'Login',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
+                      child: const Text(
+                        'Login',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -309,12 +274,7 @@ class _LoginPageState extends State<LoginPage> {
                         style: TextStyle(color: Colors.grey[600]),
                       ),
                       TextButton(
-                        onPressed: () {
-                          Navigator.push(
-                            context,
-                            MaterialPageRoute(builder: (context) => const RegisterView()),
-                          );
-                        },
+                        onPressed: _navigateToRegister,
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
@@ -333,7 +293,6 @@ class _LoginPageState extends State<LoginPage> {
             ),
           ),
         ),
-      ),
       ),
     );
   }

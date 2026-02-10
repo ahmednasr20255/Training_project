@@ -46,3 +46,13 @@ class AuthEventRegister extends AuthEvent {
   @override
   String toString() => 'AuthEventRegister(email: $email)';
 }
+
+/// Event to send email verification
+class AuthEventSendEmailVerification extends AuthEvent {
+  const AuthEventSendEmailVerification();
+}
+
+/// Event to navigate to registration view
+class AuthEventShouldRegister extends AuthEvent {
+  const AuthEventShouldRegister();
+}

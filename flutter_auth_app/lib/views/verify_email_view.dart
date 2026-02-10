@@ -1,10 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:firebase_auth/firebase_auth.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
 import '../../bloc/auth/auth_state.dart';
-import '../../bloc/auth/auth_provider.dart';
 
 class VerifyEmailView extends StatefulWidget {
   const VerifyEmailView({super.key});
@@ -14,78 +12,19 @@ class VerifyEmailView extends StatefulWidget {
 }
 
 class _VerifyEmailViewState extends State<VerifyEmailView> {
-  bool _isLoading = false;
   bool _isEmailSent = false;
 
-  Future<void> _sendVerificationEmail() async {
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null && !user.emailVerified) {
-      setState(() {
-        _isLoading = true;
-      });
-
-      try {
-        await user.sendEmailVerification();
-        setState(() {
-          _isEmailSent = true;
-        });
-
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            const SnackBar(
-              content: Text('Verification email sent! Please check your inbox.'),
-              backgroundColor: Colors.green,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      } catch (e) {
-        if (mounted) {
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('Error sending email: $e'),
-              backgroundColor: Colors.red,
-              behavior: SnackBarBehavior.floating,
-            ),
-          );
-        }
-      } finally {
-        if (mounted) {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-      }
-    }
+  void _sendVerificationEmail() {
+    // Dispatch event to send verification email
+    context.read<AuthBloc>().add(const AuthEventSendEmailVerification());
+    setState(() {
+      _isEmailSent = true;
+    });
   }
 
-  Future<void> _checkEmailVerification() async {
-    // Reload user and reinitialize auth state
-    final authProvider = FirebaseAuthProvider();
-    await authProvider.reload();
-    
-    if (!mounted) return;
-    
+  void _checkEmailVerification() {
+    // Dispatch event to reinitialize and check verification status
     context.read<AuthBloc>().add(const AuthEventInitialize());
-    
-    // Check if email is verified
-    final user = FirebaseAuth.instance.currentUser;
-    if (user != null && user.emailVerified) {
-      if (mounted) {
-        // Navigation will be handled by HomePage
-        Navigator.pop(context);
-      }
-    } else {
-      if (mounted) {
-        ScaffoldMessenger.of(context).showSnackBar(
-          const SnackBar(
-            content: Text('Email not verified yet. Please check your inbox.'),
-            backgroundColor: Colors.orange,
-            behavior: SnackBarBehavior.floating,
-          ),
-        );
-      }
-    }
   }
 
   @override
@@ -97,10 +36,6 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
     String email = 'your email';
     if (authState is AuthStateNeedsVerification) {
       email = authState.user.email;
-    } else {
-      // Fallback to Firebase
-      final user = FirebaseAuth.instance.currentUser;
-      email = user?.email ?? 'your email';
     }
 
     return Scaffold(
@@ -233,7 +168,7 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: _isLoading ? null : _sendVerificationEmail,
+                      onPressed: _sendVerificationEmail,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
@@ -242,24 +177,15 @@ class _VerifyEmailViewState extends State<VerifyEmailView> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text(
-                              'Resend Verification Email',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
+                      child: const Text(
+                        'Resend Verification Email',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
                   ),
                 

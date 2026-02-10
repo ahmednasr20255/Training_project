@@ -2,12 +2,24 @@ import '../../services/auth/auth_user.dart';
 
 /// Abstract base class for authentication states
 abstract class AuthState {
-  const AuthState();
+  /// Whether an operation is currently loading
+  final bool isLoading;
+  
+  /// Optional loading text to display
+  final String? loadingText;
+
+  const AuthState({
+    this.isLoading = false,
+    this.loadingText,
+  });
 }
 
 /// State when authentication is not yet initialized
 class AuthStateUninitialized extends AuthState {
-  const AuthStateUninitialized();
+  const AuthStateUninitialized({
+    super.isLoading = false,
+    super.loadingText,
+  });
 }
 
 /// State when user is logged out (not authenticated)
@@ -17,10 +29,12 @@ class AuthStateLoggedOut extends AuthState {
 
   const AuthStateLoggedOut({
     this.exception,
+    super.isLoading = false,
+    super.loadingText,
   });
 
   @override
-  String toString() => 'AuthStateLoggedOut(exception: $exception)';
+  String toString() => 'AuthStateLoggedOut(exception: $exception, isLoading: $isLoading)';
 }
 
 /// State when user is logged in and email is verified
@@ -28,15 +42,14 @@ class AuthStateLoggedIn extends AuthState {
   /// The authenticated user
   final AuthUser user;
 
-  const AuthStateLoggedIn(this.user);
+  const AuthStateLoggedIn(
+    this.user, {
+    super.isLoading = false,
+    super.loadingText,
+  });
 
   @override
-  String toString() => 'AuthStateLoggedIn(user: ${user.email})';
-}
-
-/// State when authentication operation is in progress
-class AuthStateLoading extends AuthState {
-  const AuthStateLoading();
+  String toString() => 'AuthStateLoggedIn(user: ${user.email}, isLoading: $isLoading)';
 }
 
 /// State when user is logged in but email is not verified
@@ -44,13 +57,20 @@ class AuthStateNeedsVerification extends AuthState {
   /// The authenticated user (not yet verified)
   final AuthUser user;
 
-  const AuthStateNeedsVerification(this.user);
+  const AuthStateNeedsVerification(
+    this.user, {
+    super.isLoading = false,
+    super.loadingText,
+  });
 
   @override
-  String toString() => 'AuthStateNeedsVerification(user: ${user.email})';
+  String toString() => 'AuthStateNeedsVerification(user: ${user.email}, isLoading: $isLoading)';
 }
 
-/// State when user registration is in progress
-class AuthStateRegistering extends AuthState {
-  const AuthStateRegistering();
+/// State when user should see the registration view
+class AuthStateShouldRegister extends AuthState {
+  const AuthStateShouldRegister({
+    super.isLoading = false,
+    super.loadingText,
+  });
 }

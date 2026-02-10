@@ -3,8 +3,6 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:firebase_auth/firebase_auth.dart';
 import '../../bloc/auth/auth_bloc.dart';
 import '../../bloc/auth/auth_event.dart';
-import '../../bloc/auth/auth_state.dart';
-import '../../utilities/dialogs/auth_error_dialog.dart';
 
 class RegisterView extends StatefulWidget {
   const RegisterView({super.key});
@@ -18,7 +16,6 @@ class RegisterViewState extends State<RegisterView> {
   final _nameController = TextEditingController();
   final _emailController = TextEditingController();
   final _passwordController = TextEditingController();
-  bool _isLoading = false;
   bool _obscurePassword = true;
 
   @override
@@ -29,7 +26,7 @@ class RegisterViewState extends State<RegisterView> {
     super.dispose();
   }
 
-  Future<void> _register() async {
+  void _register() {
     if (_formKey.currentState!.validate()) {
       // Dispatch register event to AuthBloc
       context.read<AuthBloc>().add(
@@ -41,44 +38,29 @@ class RegisterViewState extends State<RegisterView> {
 
       // Update user name after registration (handled separately as it's UI-specific)
       // This will be done after the user is created
-      try {
-        final user = FirebaseAuth.instance.currentUser;
-        if (user != null) {
-          await user.updateDisplayName(_nameController.text.trim());
-          await user.reload();
-        }
-      } catch (e) {
-        // Name update is not critical, continue even if it fails
-        debugPrint('Failed to update display name: $e');
+      // Note: This is a side effect that should ideally be handled in the bloc,
+      // but for now we'll keep it here as it's UI-specific
+      final user = FirebaseAuth.instance.currentUser;
+      if (user != null) {
+        user.updateDisplayName(_nameController.text.trim()).catchError((e) {
+          // Name update is not critical, continue even if it fails
+          debugPrint('Failed to update display name: $e');
+        });
+        user.reload().catchError((e) {
+          debugPrint('Failed to reload user: $e');
+        });
       }
     }
   }
 
+  void _navigateToLogin() {
+    // Dispatch event to go back to login
+    context.read<AuthBloc>().add(const AuthEventLogout());
+  }
+
   @override
   Widget build(BuildContext context) {
-    return BlocListener<AuthBloc, AuthState>(
-      listener: (context, state) {
-        // Handle loading state
-        if (state is AuthStateRegistering) {
-          setState(() {
-            _isLoading = true;
-          });
-        } else {
-          setState(() {
-            _isLoading = false;
-          });
-        }
-
-        // Handle error state
-        if (state is AuthStateLoggedOut && state.exception != null) {
-          showAuthErrorDialog(
-            context: context,
-            exception: state.exception!,
-            dialogTitle: 'Registration Failed',
-          );
-        }
-      },
-      child: Scaffold(
+    return Scaffold(
       backgroundColor: Colors.grey[50],
       appBar: AppBar(
         elevation: 0,
@@ -319,7 +301,7 @@ class RegisterViewState extends State<RegisterView> {
                       ],
                     ),
                     child: ElevatedButton(
-                      onPressed: _isLoading ? null : _register,
+                      onPressed: _register,
                       style: ElevatedButton.styleFrom(
                         backgroundColor: Colors.transparent,
                         shadowColor: Colors.transparent,
@@ -328,24 +310,15 @@ class RegisterViewState extends State<RegisterView> {
                         ),
                         padding: const EdgeInsets.symmetric(vertical: 16),
                       ),
-                      child: _isLoading
-                          ? const SizedBox(
-                              height: 24,
-                              width: 24,
-                              child: CircularProgressIndicator(
-                                color: Colors.white,
-                                strokeWidth: 2.5,
-                              ),
-                            )
-                          : const Text(
-                              'Register',
-                              style: TextStyle(
-                                fontSize: 18,
-                                fontWeight: FontWeight.bold,
-                                color: Colors.white,
-                                letterSpacing: 1.2,
-                              ),
-                            ),
+                      child: const Text(
+                        'Register',
+                        style: TextStyle(
+                          fontSize: 18,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
+                          letterSpacing: 1.2,
+                        ),
+                      ),
                     ),
                   ),
                   const SizedBox(height: 24),
@@ -359,9 +332,7 @@ class RegisterViewState extends State<RegisterView> {
                         style: TextStyle(color: Colors.grey[600]),
                       ),
                       TextButton(
-                        onPressed: () {
-                          Navigator.pop(context);
-                        },
+                        onPressed: _navigateToLogin,
                         style: TextButton.styleFrom(
                           padding: const EdgeInsets.symmetric(horizontal: 8),
                         ),
@@ -380,7 +351,6 @@ class RegisterViewState extends State<RegisterView> {
             ),
           ),
         ),
-      ),
       ),
     );
   }
