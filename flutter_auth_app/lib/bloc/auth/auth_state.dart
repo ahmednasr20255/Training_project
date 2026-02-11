@@ -26,15 +26,19 @@ class AuthStateUninitialized extends AuthState {
 class AuthStateLoggedOut extends AuthState {
   /// Optional exception that occurred during authentication
   final Exception? exception;
+  
+  /// Whether a password reset email was successfully sent
+  final bool hasSentEmail;
 
   const AuthStateLoggedOut({
     this.exception,
+    this.hasSentEmail = false,
     super.isLoading = false,
     super.loadingText,
   });
 
   @override
-  String toString() => 'AuthStateLoggedOut(exception: $exception, isLoading: $isLoading)';
+  String toString() => 'AuthStateLoggedOut(exception: $exception, hasSentEmail: $hasSentEmail, isLoading: $isLoading)';
 }
 
 /// State when user is logged in and email is verified
@@ -70,6 +74,41 @@ class AuthStateNeedsVerification extends AuthState {
 /// State when user should see the registration view
 class AuthStateShouldRegister extends AuthState {
   const AuthStateShouldRegister({
+    super.isLoading = false,
+    super.loadingText,
+  });
+}
+
+/// State when user is registering
+class AuthStateRegistering extends AuthState {
+  const AuthStateRegistering({
+    super.isLoading = false,
+    super.loadingText,
+  });
+}
+
+/// State for forgot password flow
+class AuthStateForgotPassword extends AuthState {
+  /// Whether the password reset email has been sent
+  final bool hasSentEmail;
+  
+  /// Optional exception that occurred during password reset
+  final Exception? exception;
+
+  const AuthStateForgotPassword({
+    this.hasSentEmail = false,
+    this.exception,
+    super.isLoading = false,
+    super.loadingText,
+  });
+
+  @override
+  String toString() => 'AuthStateForgotPassword(hasSentEmail: $hasSentEmail, exception: $exception)';
+}
+
+/// State when user should see the forgot password view
+class AuthStateShouldShowForgotPassword extends AuthState {
+  const AuthStateShouldShowForgotPassword({
     super.isLoading = false,
     super.loadingText,
   });

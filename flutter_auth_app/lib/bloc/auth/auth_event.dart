@@ -56,3 +56,21 @@ class AuthEventSendEmailVerification extends AuthEvent {
 class AuthEventShouldRegister extends AuthEvent {
   const AuthEventShouldRegister();
 }
+
+/// Event to navigate to forgot password view
+class AuthEventShouldShowForgotPassword extends AuthEvent {
+  const AuthEventShouldShowForgotPassword();
+}
+
+/// Event to send password reset email
+class AuthEventForgotPassword extends AuthEvent {
+  /// The user's email address
+  final String email;
+
+  const AuthEventForgotPassword({
+    required this.email,
+  });
+
+  @override
+  String toString() => 'AuthEventForgotPassword(email: $email)';
+}

@@ -9,12 +9,14 @@ import 'bloc/auth/auth_provider.dart';
 import 'constants/routes.dart';
 import 'login_page.dart';
 import 'views/register_view.dart';
+import 'views/forgot_password_view.dart';
 import 'views/verify_email_view.dart';
 import 'dashboard_page.dart';
 import 'views/notes/new_note_view.dart';
 import 'views/counter/counter_view.dart';
 import 'utilities/loading_screen/loading_screen.dart';
 import 'utilities/dialogs/auth_error_dialog.dart';
+import 'utilities/dialogs/generic_dialog.dart';
 
 void main() async {
   WidgetsFlutterBinding.ensureInitialized();
@@ -94,11 +96,86 @@ class HomePage extends StatelessWidget {
               dialogTitle: dialogTitle,
             );
           }
+
+          // Handle password reset success
+          if (state is AuthStateLoggedOut && state.hasSentEmail) {
+            if (!context.mounted) return;
+
+            // Hide loading screen first if showing
+            loadingScreenController.hide();
+
+            // Show success dialog
+            showGenericDialog<void>(
+              context: context,
+              title: 'Password Reset Email Sent',
+              content:
+                  'Password reset email has been sent successfully. Please check your email inbox and follow the instructions to reset your password. After resetting, you can login with your new password.',
+              options: {'OK': null},
+            );
+          }
+
+          // Handle forgot password errors (errors are handled in ForgotPasswordView)
+          if (state is AuthStateForgotPassword && state.exception != null) {
+            // Hide loading screen - error will be shown in ForgotPasswordView
+            loadingScreenController.hide();
+          }
         });
       },
       buildWhen: (previous, current) {
-        // Always rebuild to ensure UI is shown
-        return true;
+        // Only rebuild if state actually changed
+        // This prevents unnecessary rebuilds
+
+        // Always rebuild if state type changed
+        if (previous.runtimeType != current.runtimeType) {
+          return true;
+        }
+
+        // For same type states, check if meaningful properties changed
+        if (previous is AuthStateLoggedOut && current is AuthStateLoggedOut) {
+          return previous.exception != current.exception ||
+              previous.isLoading != current.isLoading ||
+              previous.hasSentEmail != current.hasSentEmail;
+        }
+
+        if (previous is AuthStateLoggedIn && current is AuthStateLoggedIn) {
+          return previous.user.email != current.user.email ||
+              previous.isLoading != current.isLoading;
+        }
+
+        if (previous is AuthStateNeedsVerification &&
+            current is AuthStateNeedsVerification) {
+          return previous.user.email != current.user.email ||
+              previous.isLoading != current.isLoading;
+        }
+
+        if (previous is AuthStateForgotPassword &&
+            current is AuthStateForgotPassword) {
+          return previous.hasSentEmail != current.hasSentEmail ||
+              previous.exception != current.exception ||
+              previous.isLoading != current.isLoading;
+        }
+
+        if (previous is AuthStateUninitialized &&
+            current is AuthStateUninitialized) {
+          return previous.isLoading != current.isLoading ||
+              previous.loadingText != current.loadingText;
+        }
+
+        if (previous is AuthStateRegistering &&
+            current is AuthStateRegistering) {
+          return previous.isLoading != current.isLoading ||
+              previous.loadingText != current.loadingText;
+        }
+
+        if (previous is AuthStateShouldRegister &&
+            current is AuthStateShouldRegister) {
+          return previous.isLoading != current.isLoading ||
+              previous.loadingText != current.loadingText;
+        }
+
+        // Rebuild if loading state changed
+        return previous.isLoading != current.isLoading ||
+            previous.loadingText != current.loadingText;
       },
       builder: (context, state) {
         // Loading state (uninitialized) - show loading indicator
@@ -122,8 +199,18 @@ class HomePage extends StatelessWidget {
         }
 
         // User should see registration view
-        if (state is AuthStateShouldRegister) {
+        if (state is AuthStateRegistering) {
           return const RegisterView();
+        }
+
+        // User should see forgot password view
+        if (state is AuthStateShouldShowForgotPassword) {
+          return const ForgotPasswordView();
+        }
+
+        // User should see forgot password view (when in forgot password flow)
+        if (state is AuthStateForgotPassword && !state.hasSentEmail) {
+          return const ForgotPasswordView();
         }
 
         // User not logged in

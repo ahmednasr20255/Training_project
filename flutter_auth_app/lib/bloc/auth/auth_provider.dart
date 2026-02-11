@@ -38,6 +38,9 @@ abstract class AuthProvider {
 
   /// Reload the current user
   Future<void> reload();
+
+  /// Send password reset email
+  Future<void> sendPasswordResetEmail({required String email});
 }
 
 /// Firebase implementation of AuthProvider
@@ -109,5 +112,10 @@ class FirebaseAuthProvider implements AuthProvider {
   @override
   Future<void> reload() async {
     await _firebaseAuth.currentUser?.reload();
+  }
+
+  @override
+  Future<void> sendPasswordResetEmail({required String email}) async {
+    await _firebaseAuth.sendPasswordResetEmail(email: email);
   }
 }
