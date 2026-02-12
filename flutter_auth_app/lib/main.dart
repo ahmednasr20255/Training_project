@@ -53,7 +53,6 @@ class MyApp extends StatelessWidget {
   }
 }
 
-/// Home page that uses BlocBuilder to show views based on AuthState
 class HomePage extends StatelessWidget {
   const HomePage({super.key});
 
@@ -61,50 +60,32 @@ class HomePage extends StatelessWidget {
   Widget build(BuildContext context) {
     return BlocConsumer<AuthBloc, AuthState>(
       listener: (context, state) {
-        // Use microtask to defer operations until after current build cycle
         Future.microtask(() {
           if (!context.mounted) return;
 
-          // Handle loading screen
           if (state.isLoading && state.loadingText != null) {
-            // Show or update loading screen
             if (loadingScreenController.isShowing) {
-              // Update text if already showing
               loadingScreenController.updateText(context, state.loadingText!);
             } else {
-              // Show loading screen
               loadingScreenController.show(context, text: state.loadingText!);
             }
           } else {
-            // Hide loading screen when not loading
             loadingScreenController.hide();
           }
 
-          // Handle error dialogs
           if (state is AuthStateLoggedOut && state.exception != null) {
             if (!context.mounted) return;
-
-            // Hide loading screen first if showing
             loadingScreenController.hide();
-
-            // Determine dialog title based on context
-            String dialogTitle = 'Authentication Failed';
-
             showAuthErrorDialog(
               context: context,
               exception: state.exception!,
-              dialogTitle: dialogTitle,
+              dialogTitle: 'Authentication Failed',
             );
           }
 
-          // Handle password reset success
           if (state is AuthStateLoggedOut && state.hasSentEmail) {
             if (!context.mounted) return;
-
-            // Hide loading screen first if showing
             loadingScreenController.hide();
-
-            // Show success dialog
             showGenericDialog<void>(
               context: context,
               title: 'Password Reset Email Sent',
@@ -114,23 +95,16 @@ class HomePage extends StatelessWidget {
             );
           }
 
-          // Handle forgot password errors (errors are handled in ForgotPasswordView)
           if (state is AuthStateForgotPassword && state.exception != null) {
-            // Hide loading screen - error will be shown in ForgotPasswordView
             loadingScreenController.hide();
           }
         });
       },
       buildWhen: (previous, current) {
-        // Only rebuild if state actually changed
-        // This prevents unnecessary rebuilds
-
-        // Always rebuild if state type changed
         if (previous.runtimeType != current.runtimeType) {
           return true;
         }
 
-        // For same type states, check if meaningful properties changed
         if (previous is AuthStateLoggedOut && current is AuthStateLoggedOut) {
           return previous.exception != current.exception ||
               previous.isLoading != current.isLoading ||
@@ -173,12 +147,10 @@ class HomePage extends StatelessWidget {
               previous.loadingText != current.loadingText;
         }
 
-        // Rebuild if loading state changed
         return previous.isLoading != current.isLoading ||
             previous.loadingText != current.loadingText;
       },
       builder: (context, state) {
-        // Loading state (uninitialized) - show loading indicator
         if (state is AuthStateUninitialized) {
           return Scaffold(
             backgroundColor: Colors.white,
@@ -198,37 +170,30 @@ class HomePage extends StatelessWidget {
           );
         }
 
-        // User should see registration view
         if (state is AuthStateRegistering) {
           return const RegisterView();
         }
 
-        // User should see forgot password view
         if (state is AuthStateShouldShowForgotPassword) {
           return const ForgotPasswordView();
         }
 
-        // User should see forgot password view (when in forgot password flow)
         if (state is AuthStateForgotPassword && !state.hasSentEmail) {
           return const ForgotPasswordView();
         }
 
-        // User not logged in
         if (state is AuthStateLoggedOut) {
           return const LoginPage();
         }
 
-        // User logged in but email not verified
         if (state is AuthStateNeedsVerification) {
           return const VerifyEmailView();
         }
 
-        // User logged in and email verified
         if (state is AuthStateLoggedIn) {
           return const DashboardPage();
         }
 
-        // Fallback - always show something
         return Scaffold(
           backgroundColor: Colors.white,
           body: Center(

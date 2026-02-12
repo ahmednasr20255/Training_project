@@ -34,9 +34,8 @@ class _ForgotPasswordViewState extends State<ForgotPasswordView> {
   }
 
   void _navigateToLogin() {
-    // Dispatch event to go back to login
     if (mounted) {
-      context.read<AuthBloc>().add(const AuthEventLogout());
+      context.read<AuthBloc>().add(const AuthEventNavigateToLogin());
     }
   }
 

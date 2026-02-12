@@ -1,10 +1,6 @@
 import 'package:flutter/material.dart';
 
-/// A reusable loading dialog with a circular progress indicator and customizable text
-/// 
-/// This dialog cannot be dismissed by tapping outside or using the back button
 class LoadingDialog extends StatelessWidget {
-  /// The text to display below the progress indicator
   final String text;
 
   const LoadingDialog({
@@ -12,22 +8,19 @@ class LoadingDialog extends StatelessWidget {
     required this.text,
   });
 
-  /// Shows the loading dialog
   static void show({
     required BuildContext context,
     required String text,
   }) {
     showDialog<void>(
       context: context,
-      barrierDismissible: false, // Prevent dismissing by tapping outside
-      barrierColor: Colors.black54, // Semi-transparent black background
+      barrierDismissible: false,
+      barrierColor: Colors.black54,
       builder: (context) => LoadingDialog(text: text),
     );
   }
 
-  /// Hides the loading dialog
   static void hide(BuildContext context) {
-    // Use post frame callback to avoid Navigator lock issues
     WidgetsBinding.instance.addPostFrameCallback((_) {
       final navigator = Navigator.of(context, rootNavigator: true);
       if (navigator.canPop()) {
@@ -39,7 +32,7 @@ class LoadingDialog extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return PopScope(
-      canPop: false, // Prevent dismissing with back button
+      canPop: false,
       child: Dialog(
         child: Padding(
           padding: const EdgeInsets.all(24.0),

@@ -4,15 +4,11 @@ import '../../bloc/counter/counter_bloc.dart';
 import '../../bloc/counter/counter_event.dart';
 import '../../bloc/counter/counter_state.dart';
 
-/// Counter view demonstrating BLoC pattern
-/// 
-/// This is a learning example and does not affect the main app logic
 class CounterView extends StatelessWidget {
   const CounterView({super.key});
 
   @override
   Widget build(BuildContext context) {
-    // Provide CounterBloc to the widget tree
     return BlocProvider(
       create: (context) => CounterBloc(),
       child: const _CounterViewContent(),
@@ -20,7 +16,6 @@ class CounterView extends StatelessWidget {
   }
 }
 
-/// Internal widget that uses BlocConsumer to build UI and listen for states
 class _CounterViewContent extends StatefulWidget {
   const _CounterViewContent();
 
@@ -50,10 +45,8 @@ class _CounterViewContentState extends State<_CounterViewContent> {
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
-            // Display current counter value
             BlocConsumer<CounterBloc, CounterState>(
               listener: (context, state) {
-                // Listen for invalid states and show error message
                 if (state is CounterStateInvalidNumber) {
                   ScaffoldMessenger.of(context).showSnackBar(
                     SnackBar(
@@ -67,7 +60,6 @@ class _CounterViewContentState extends State<_CounterViewContent> {
                 }
               },
               builder: (context, state) {
-                // Build UI based on current state
                 if (state is CounterStateValid) {
                   return Column(
                     children: [
@@ -150,7 +142,6 @@ class _CounterViewContentState extends State<_CounterViewContent> {
               },
             ),
             const SizedBox(height: 48),
-            // TextField for number input
             TextField(
               controller: _inputController,
               keyboardType: TextInputType.number,
@@ -164,7 +155,6 @@ class _CounterViewContentState extends State<_CounterViewContent> {
               ),
             ),
             const SizedBox(height: 24),
-            // Increment and Decrement buttons
             Row(
               mainAxisAlignment: MainAxisAlignment.spaceEvenly,
               children: [
@@ -208,7 +198,6 @@ class _CounterViewContentState extends State<_CounterViewContent> {
               ],
             ),
             const SizedBox(height: 24),
-            // Info text
             Text(
               'Enter a number and press Increment or Decrement',
               style: TextStyle(

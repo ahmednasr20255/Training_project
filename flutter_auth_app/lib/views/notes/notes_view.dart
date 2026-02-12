@@ -1,12 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart';
-// import 'package:uuid/uuid.dart'; // Commented out - no longer needed for local DB
 import '../../services/cloud/firebase_cloud_storage.dart';
 import '../../services/cloud/cloud_note.dart';
-// import '../../services/notes_service.dart'; // Commented out - migrated to Firebase
-// import '../../services/auth/firebase_auth_user.dart'; // Commented out - using Firebase user directly
-// import '../../models/note.dart'; // Commented out - migrated to CloudNote
-// import '../../models/database_user.dart'; // Commented out - no longer needed
 import '../../constants/routes.dart';
 import 'notes_list_view.dart';
 
@@ -27,7 +22,6 @@ class _NotesViewState extends State<NotesView> {
     super.dispose();
   }
 
-  /// Get current Firebase user ID
   String? get _currentUserId {
     return FirebaseAuth.instance.currentUser?.uid;
   }
@@ -49,10 +43,7 @@ class _NotesViewState extends State<NotesView> {
     }
 
     try {
-      // Create new note in Firestore
       final newNote = await _cloudStorage.createNewNote(ownerUserId: userId);
-      
-      // Update the note with the text
       await _cloudStorage.updateNote(
         documentId: newNote.documentId,
         text: _noteController.text.trim(),
@@ -80,8 +71,6 @@ class _NotesViewState extends State<NotesView> {
     }
   }
 
-  /// Handle note deletion
-  /// Uses FirebaseCloudStorage.deleteNote() to delete from Firestore
   Future<void> _handleDeleteNote(CloudNote note) async {
     try {
       await _cloudStorage.deleteNote(documentId: note.documentId);

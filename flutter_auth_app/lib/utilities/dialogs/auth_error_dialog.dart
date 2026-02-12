@@ -2,10 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:firebase_auth/firebase_auth.dart' as firebase_auth;
 import 'generic_dialog.dart';
 
-/// Shows an authentication error dialog based on the exception type
-/// 
-/// Uses generic error messages to avoid revealing specific details
-/// about whether email or password was incorrect
 Future<void> showAuthErrorDialog({
   required BuildContext context,
   required Exception exception,
@@ -13,11 +9,9 @@ Future<void> showAuthErrorDialog({
 }) {
   String errorMessage = 'Wrong credentials';
   
-  // Parse Firebase error messages
   if (exception is firebase_auth.FirebaseAuthException) {
     final code = exception.code;
     
-    // Use generic message for credential-related errors
     if (code == 'user-not-found' || 
         code == 'wrong-password' || 
         code == 'invalid-credential') {
@@ -40,7 +34,6 @@ Future<void> showAuthErrorDialog({
       errorMessage = 'Wrong credentials';
     }
   } else {
-    // For non-Firebase exceptions, use generic message
     errorMessage = 'Wrong credentials';
   }
 

@@ -1,18 +1,12 @@
 import 'package:flutter/material.dart';
 
-/// Controller for managing the loading screen overlay
-/// 
-/// This controller manages the OverlayEntry for the loading screen
-/// and provides methods to show, hide, and update the loading text
 class LoadingScreenController {
   OverlayEntry? _overlayEntry;
   String _currentText = 'Loading...';
   bool _isShowing = false;
 
-  /// Shows the loading screen with the given text
   void show(BuildContext context, {String? text}) {
     if (_isShowing) {
-      // Update text if already showing
       if (text != null && text != _currentText) {
         updateText(context, text);
       }
@@ -29,7 +23,6 @@ class LoadingScreenController {
     Overlay.of(context).insert(_overlayEntry!);
   }
 
-  /// Hides the loading screen
   void hide() {
     if (!_isShowing || _overlayEntry == null) {
       return;
@@ -40,7 +33,6 @@ class LoadingScreenController {
     _isShowing = false;
   }
 
-  /// Updates the loading text
   void updateText(BuildContext context, String text) {
     if (!_isShowing || _overlayEntry == null) {
       return;
@@ -50,14 +42,10 @@ class LoadingScreenController {
     _overlayEntry?.markNeedsBuild();
   }
 
-  /// Gets the current loading text
   String get currentText => _currentText;
-
-  /// Checks if the loading screen is currently showing
   bool get isShowing => _isShowing;
 }
 
-/// Internal widget for the loading screen overlay
 class _LoadingScreenOverlay extends StatefulWidget {
   final String text;
 
@@ -71,7 +59,7 @@ class _LoadingScreenOverlayState extends State<_LoadingScreenOverlay> {
   @override
   Widget build(BuildContext context) {
     return Material(
-      color: Colors.black54, // Semi-transparent black background
+      color: Colors.black54,
       child: Center(
         child: Container(
           padding: const EdgeInsets.all(24.0),
