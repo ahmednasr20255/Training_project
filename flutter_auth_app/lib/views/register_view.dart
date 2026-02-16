@@ -54,8 +54,7 @@ class RegisterViewState extends State<RegisterView> {
   }
 
   void _navigateToLogin() {
-    // Dispatch event to go back to login
-    context.read<AuthBloc>().add(const AuthEventLogout());
+    context.read<AuthBloc>().add(const AuthEventNavigateToLogin());
   }
 
   @override
