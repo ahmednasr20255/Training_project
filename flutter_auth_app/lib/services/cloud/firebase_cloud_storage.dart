@@ -13,10 +13,10 @@ class FirebaseCloudStorage {
 
   final notes = FirebaseFirestore.instance.collection('notes');
 
-  Future<CloudNote> createNewNote({required String ownerUserId}) async {
+  Future<CloudNote> createNewNote({required String userId}) async {
     try {
       final documentRef = await notes.add({
-        'owner_user_id': ownerUserId,
+        'userId': userId,
         'text': '',
       });
 
@@ -32,7 +32,7 @@ class FirebaseCloudStorage {
 
       return CloudNote(
         documentId: documentSnapshot.id,
-        ownerUserId: data['owner_user_id'] as String,
+        userId: data['userId'] as String,
         text: data['text'] as String,
       );
     } on FirebaseException catch (e) {
@@ -41,24 +41,6 @@ class FirebaseCloudStorage {
       rethrow;
     } catch (e) {
       throw CouldNotCreateNoteException('Unexpected error: $e');
-    }
-  }
-
-  Future<Iterable<CloudNote>> getNotes({required String ownerUserId}) async {
-    try {
-      final querySnapshot = await notes
-          .where('owner_user_id', isEqualTo: ownerUserId)
-          .get();
-
-      return querySnapshot.docs.map((doc) {
-        return CloudNote.fromSnapshot(doc);
-      });
-    } on FirebaseException catch (e) {
-      throw CouldNotGetAllNotesException('Firebase error: ${e.message}');
-    } on CloudStorageException {
-      rethrow;
-    } catch (e) {
-      throw CouldNotGetAllNotesException('Unexpected error: $e');
     }
   }
 
@@ -91,9 +73,9 @@ class FirebaseCloudStorage {
     }
   }
 
-  Stream<Iterable<CloudNote>> allNotes({required String ownerUserId}) {
+  Stream<Iterable<CloudNote>> allNotes({required String currentUserId}) {
     return notes
-        .where('owner_user_id', isEqualTo: ownerUserId)
+        .where('userId', isEqualTo: currentUserId)
         .snapshots()
         .map((querySnapshot) {
       return querySnapshot.docs.map((doc) {

@@ -43,7 +43,7 @@ class _NotesViewState extends State<NotesView> {
     }
 
     try {
-      final newNote = await _cloudStorage.createNewNote(ownerUserId: userId);
+      final newNote = await _cloudStorage.createNewNote(userId: userId);
       await _cloudStorage.updateNote(
         documentId: newNote.documentId,
         text: _noteController.text.trim(),
@@ -169,7 +169,7 @@ class _NotesViewState extends State<NotesView> {
           // Notes List - Use StreamBuilder to listen to Firestore stream
           Expanded(
             child: StreamBuilder<Iterable<CloudNote>>(
-              stream: _cloudStorage.allNotes(ownerUserId: userId),
+              stream: _cloudStorage.allNotes(currentUserId: userId),
               builder: (context, notesSnapshot) {
                 // Error state
                 if (notesSnapshot.hasError) {
@@ -237,7 +237,7 @@ class _NotesViewState extends State<NotesView> {
                   return const Center(child: CircularProgressIndicator());
                 }
 
-                // Get notes from snapshot (already filtered by ownerUserId in Firestore)
+                // Get notes from snapshot (already filtered by userId in Firestore)
                 final notes = notesSnapshot.data ?? <CloudNote>[];
                 
                 // Filter out empty notes (keep as Iterable, not List)

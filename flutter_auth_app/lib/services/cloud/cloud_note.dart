@@ -6,7 +6,7 @@ class CloudNote {
   final String documentId;
 
   /// The user ID of the note owner
-  final String ownerUserId;
+  final String userId;
 
   /// The text content of the note
   final String text;
@@ -14,7 +14,7 @@ class CloudNote {
   /// Creates a CloudNote instance
   const CloudNote({
     required this.documentId,
-    required this.ownerUserId,
+    required this.userId,
     required this.text,
   });
 
@@ -27,7 +27,7 @@ class CloudNote {
     final data = snapshot.data();
     return CloudNote(
       documentId: snapshot.id,
-      ownerUserId: data['owner_user_id'] as String,
+      userId: data['userId'] as String,
       text: data['text'] as String,
     );
   }
@@ -35,7 +35,7 @@ class CloudNote {
   /// Converts CloudNote to a Map for Firestore operations
   Map<String, dynamic> toMap() {
     return {
-      'owner_user_id': ownerUserId,
+      'userId': userId,
       'text': text,
     };
   }
@@ -43,19 +43,19 @@ class CloudNote {
   /// Creates a copy of this note with updated fields
   CloudNote copyWith({
     String? documentId,
-    String? ownerUserId,
+    String? userId,
     String? text,
   }) {
     return CloudNote(
       documentId: documentId ?? this.documentId,
-      ownerUserId: ownerUserId ?? this.ownerUserId,
+      userId: userId ?? this.userId,
       text: text ?? this.text,
     );
   }
 
   @override
   String toString() =>
-      'CloudNote(documentId: $documentId, ownerUserId: $ownerUserId, text: $text)';
+      'CloudNote(documentId: $documentId, userId: $userId, text: $text)';
 
   @override
   bool operator ==(Object other) =>
@@ -63,10 +63,10 @@ class CloudNote {
       other is CloudNote &&
           runtimeType == other.runtimeType &&
           documentId == other.documentId &&
-          ownerUserId == other.ownerUserId &&
+          userId == other.userId &&
           text == other.text;
 
   @override
   int get hashCode =>
-      documentId.hashCode ^ ownerUserId.hashCode ^ text.hashCode;
+      documentId.hashCode ^ userId.hashCode ^ text.hashCode;
 }

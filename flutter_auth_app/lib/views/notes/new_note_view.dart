@@ -74,8 +74,8 @@ class _NewNoteViewState extends State<NewNoteView> {
       throw Exception('User not logged in');
     }
 
-    final ownerUserId = firebaseUser.uid;
-    final newNote = await _cloudStorage.createNewNote(ownerUserId: ownerUserId);
+    final userId = firebaseUser.uid;
+    final newNote = await _cloudStorage.createNewNote(userId: userId);
     _note = newNote;
     return _note!;
   }
