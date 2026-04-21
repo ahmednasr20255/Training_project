@@ -153,16 +153,18 @@ class HomePage extends StatelessWidget {
       builder: (context, state) {
         if (state is AuthStateUninitialized) {
           return Scaffold(
-            backgroundColor: Colors.white,
+            backgroundColor: const Color(0xFF6A1B9A),
             body: Center(
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
-                  const CircularProgressIndicator(),
+                  const CircularProgressIndicator(
+                    valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                  ),
                   const SizedBox(height: 16),
                   Text(
                     state.loadingText ?? 'Loading...',
-                    style: const TextStyle(color: Colors.grey, fontSize: 16),
+                    style: const TextStyle(color: Colors.white, fontSize: 16),
                   ),
                 ],
               ),
@@ -195,16 +197,18 @@ class HomePage extends StatelessWidget {
         }
 
         return Scaffold(
-          backgroundColor: Colors.white,
+          backgroundColor: const Color(0xFF6A1B9A),
           body: Center(
             child: Column(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                const CircularProgressIndicator(),
+                const CircularProgressIndicator(
+                  valueColor: AlwaysStoppedAnimation<Color>(Colors.white),
+                ),
                 const SizedBox(height: 16),
-                Text(
+                const Text(
                   'Initializing...',
-                  style: TextStyle(color: Colors.grey[600], fontSize: 16),
+                  style: TextStyle(color: Colors.white, fontSize: 16),
                 ),
               ],
             ),

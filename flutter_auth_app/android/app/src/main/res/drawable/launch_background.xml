@@ -1,17 +1,8 @@
 <?xml version="1.0" encoding="utf-8"?>
 <layer-list xmlns:android="http://schemas.android.com/apk/res/android">
-    <!-- الخلفية -->
-    <item>
-        <color android:color="@color/splash_background" />
-    </item>
-    <!-- اللوجو في النص مع حجم أكبر -->
-    <item
-        android:width="300dp"
-        android:height="300dp"
-        android:gravity="center">
-        <bitmap
-            android:gravity="center"
-            android:src="@drawable/splash_logo"
-            android:tileMode="disabled"/>
-    </item>
+    <!-- Background -->
+    <item android:drawable="@color/splash_background" />
+    <!-- Logo with responsive scaling -->
+    <item android:drawable="@drawable/splash_screen_logo" 
+          android:gravity="center" />
 </layer-list>

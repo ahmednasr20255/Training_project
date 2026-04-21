@@ -7,27 +7,18 @@ class DatabaseUser {
   final String email;
 
   /// Creates a DatabaseUser instance
-  const DatabaseUser({
-    required this.id,
-    required this.email,
-  });
+  const DatabaseUser({required this.id, required this.email});
 
   /// Creates a DatabaseUser from a database row (Map)
-  /// 
+  ///
   /// Expects a map with 'id' and 'email' keys
   factory DatabaseUser.fromRow(Map<String, dynamic> row) {
-    return DatabaseUser(
-      id: row['id'] as int,
-      email: row['email'] as String,
-    );
+    return DatabaseUser(id: row['id'] as int, email: row['email'] as String);
   }
 
   /// Converts DatabaseUser to a Map for database operations
   Map<String, dynamic> toMap() {
-    return {
-      'id': id,
-      'email': email,
-    };
+    return {'id': id, 'email': email};
   }
 
   @override
@@ -35,8 +26,8 @@ class DatabaseUser {
 
   @override
   bool operator ==(Object other) =>
-      identical(this, other) ||
-      other is DatabaseUser &&
+      identical(this, other) || //هل هما نفس الـ object في الذاكرة
+      other is DatabaseUser && // من نوع database user
           runtimeType == other.runtimeType &&
           id == other.id &&
           email == other.email;
